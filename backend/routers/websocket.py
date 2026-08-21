@@ -1,0 +1,382 @@
+"""WebSocket handler for real-time audio streaming and task updates.
+
+Protocol:
+    Client → Server:
+        - audio_chunk: Stream audio data for transcription + analysis
+        - start_listening: Begin a listening session
+        - stop_listening: End a listening session
+        - ping: Keepalive
+
+    Server → Client:
+        - transcript: Whisper transcription result
+        - task_update: LangChain task completion notification
+        - analysis_progress: Progress updates during processing
+        - error: Error messages
+        - pong: Keepalive response
+        - status: Connection/session status
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+from datetime import datetime, timezone
+from typing import Any, Optional
+from uuid import UUID
+
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+
+from database import crud
+
+logger = logging.getLogger(__name__)
+
+router = APIRouter(tags=["websocket"])
+
+
+class ConnectionManager:
+    """Manages active WebSocket connections and audio processing sessions.
+
+    Each connection is tracked by its WebSocket instance.
+    Sessions are associated with a task list for analysis.
+    """
+
+    def __init__(self) -> None:
+        self._active_connections: dict[WebSocket, dict[str, Any]] = {}
+        self._processing_locks: dict[str, asyncio.Lock] = {}
+
+    async def connect(self, websocket: WebSocket) -> None:
+        """Accept and register a new WebSocket connection.
+
+        Args:
+            websocket: FastAPI WebSocket instance
+        """
+        await websocket.accept()
+        self._active_connections[websocket] = {
+            "connected_at": datetime.now(timezone.utc),
+            "task_list_id": None,
+            "listening": False,
+        }
+        logger.info(
+            "WebSocket connected",
+            extra={"total_connections": len(self._active_connections)},
+        )
+
+    def disconnect(self, websocket: WebSocket) -> None:
+        """Remove a disconnected WebSocket.
+
+        Args:
+            websocket: FastAPI WebSocket instance
+        """
+        self._active_connections.pop(websocket, None)
+        logger.info(
+            "WebSocket disconnected",
+            extra={"total_connections": len(self._active_connections)},
+        )
+
+    def get_session(self, websocket: WebSocket) -> Optional[dict[str, Any]]:
+        """Get session data for a connection.
+
+        Args:
+            websocket: FastAPI WebSocket instance
+
+        Returns:
+            Session dict or None if not connected
+        """
+        return self._active_connections.get(websocket)
+
+    def update_session(
+        self,
+        websocket: WebSocket,
+        **kwargs: Any,
+    ) -> None:
+        """Update session data for a connection.
+
+        Args:
+            websocket: FastAPI WebSocket instance
+            **kwargs: Fields to update in session dict
+        """
+        if websocket in self._active_connections:
+            self._active_connections[websocket].update(kwargs)
+
+    def get_processing_lock(self, task_list_id: str) -> asyncio.Lock:
+        """Get or create a processing lock for a task list.
+
+        Prevents concurrent analysis of the same task list.
+
+        Args:
+            task_list_id: Task list UUID string
+
+        Returns:
+            asyncio.Lock for this task list
+        """
+        if task_list_id not in self._processing_locks:
+            self._processing_locks[task_list_id] = asyncio.Lock()
+        return self._processing_locks[task_list_id]
+
+
+# Global connection manager
+manager = ConnectionManager()
+
+
+async def _send_json(websocket: WebSocket, data: dict[str, Any]) -> None:
+    """Send JSON data to a WebSocket client.
+
+    Args:
+        websocket: Target WebSocket
+        data: Dictionary to serialize and send
+    """
+    try:
+        await websocket.send_text(json.dumps(data, default=str))
+    except Exception as e:
+        logger.error(f"Failed to send WebSocket message: {e}")
+
+
+@router.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket) -> None:
+    """Main WebSocket endpoint for audio streaming and task updates.
+
+    Handles the full lifecycle:
+    1. Connection establishment
+    2. Message routing (audio, control, keepalive)
+    3. Audio processing pipeline
+    4. Disconnection cleanup
+    """
+    await manager.connect(websocket)
+
+    # Send initial status
+    await _send_json(websocket, {
+        "type": "status",
+        "listening": False,
+        "task_list_id": None,
+        "active_tasks": 0,
+    })
+
+    try:
+        while True:
+            raw_message = await websocket.receive_text()
+
+            try:
+                message = json.loads(raw_message)
+            except json.JSONDecodeError:
+                await _send_json(websocket, {
+                    "type": "error",
+                    "message": "Invalid JSON message",
+                    "code": "INVALID_JSON",
+                })
+                continue
+
+            msg_type = message.get("type", "")
+            session = manager.get_session(websocket)
+
+            # --- Ping/Pong ---
+            if msg_type == "ping":
+                await _send_json(websocket, {"type": "pong"})
+                continue
+
+            # --- Start Listening ---
+            if msg_type == "start_listening":
+                task_list_id = message.get("task_list_id")
+                if not task_list_id:
+                    await _send_json(websocket, {
+                        "type": "error",
+                        "message": "task_list_id is required",
+                        "code": "MISSING_TASK_LIST_ID",
+                    })
+                    continue
+
+                try:
+                    UUID(task_list_id)
+                except ValueError:
+                    await _send_json(websocket, {
+                        "type": "error",
+                        "message": "Invalid task_list_id format",
+                        "code": "INVALID_TASK_LIST_ID",
+                    })
+                    continue
+
+                manager.update_session(
+                    websocket,
+                    task_list_id=task_list_id,
+                    listening=True,
+                )
+
+                active_tasks = await crud.get_active_tasks()
+                await _send_json(websocket, {
+                    "type": "status",
+                    "listening": True,
+                    "task_list_id": task_list_id,
+                    "active_tasks": len(active_tasks),
+                })
+
+                logger.info(
+                    "Listening started",
+                    extra={"task_list_id": task_list_id},
+                )
+                continue
+
+            # --- Stop Listening ---
+            if msg_type == "stop_listening":
+                manager.update_session(websocket, listening=False)
+                await _send_json(websocket, {
+                    "type": "status",
+                    "listening": False,
+                    "task_list_id": session.get("task_list_id") if session else None,
+                    "active_tasks": 0,
+                })
+                logger.info("Listening stopped")
+                continue
+
+            # --- Audio Chunk ---
+            if msg_type == "audio_chunk":
+                if not session or not session.get("listening"):
+                    await _send_json(websocket, {
+                        "type": "error",
+                        "message": "Not listening. Send 'start_listening' first.",
+                        "code": "NOT_LISTENING",
+                    })
+                    continue
+
+                task_list_id = session.get("task_list_id")
+                if not task_list_id:
+                    await _send_json(websocket, {
+                        "type": "error",
+                        "message": "No task list associated with this session",
+                        "code": "NO_TASK_LIST",
+                    })
+                    continue
+
+                audio_data = message.get("data", "")
+                timestamp = message.get("timestamp", 0.0)
+
+                if not audio_data:
+                    await _send_json(websocket, {
+                        "type": "error",
+                        "message": "Empty audio data",
+                        "code": "EMPTY_AUDIO",
+                    })
+                    continue
+
+                # Process audio in background to avoid blocking
+                asyncio.create_task(
+                    _process_audio_chunk(
+                        websocket=websocket,
+                        audio_b64=audio_data,
+                        task_list_id=task_list_id,
+                        timestamp=timestamp,
+                    )
+                )
+                continue
+
+            # --- Unknown message type ---
+            await _send_json(websocket, {
+                "type": "error",
+                "message": f"Unknown message type: {msg_type}",
+                "code": "UNKNOWN_MESSAGE_TYPE",
+            })
+
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
+        logger.info("WebSocket client disconnected normally")
+    except Exception as e:
+        logger.error(f"WebSocket error: {e}")
+        manager.disconnect(websocket)
+
+
+async def _process_audio_chunk(
+    websocket: WebSocket,
+    audio_b64: str,
+    task_list_id: str,
+    timestamp: float,
+) -> None:
+    """Process an audio chunk through the full pipeline.
+
+    Runs as a background task for each audio chunk.
+    Uses a lock per task_list_id to prevent concurrent analysis.
+
+    Args:
+        websocket: Client WebSocket for sending results
+        audio_b64: Base64-encoded audio data
+        task_list_id: Task list UUID string
+        timestamp: Audio timestamp in seconds
+    """
+    from services.task_analyzer import TaskAnalyzer
+
+    lock = manager.get_processing_lock(task_list_id)
+
+    if lock.locked():
+        # Skip this chunk if previous one is still processing
+        await _send_json(websocket, {
+            "type": "analysis_progress",
+            "stage": "skipped",
+            "message": "Previous chunk still processing, skipping",
+            "progress": 0.0,
+        })
+        return
+
+    async with lock:
+        try:
+            analyzer = TaskAnalyzer()
+
+            # Notify: transcribing
+            await _send_json(websocket, {
+                "type": "analysis_progress",
+                "stage": "transcribing",
+                "message": "Transcribing audio...",
+                "progress": 0.2,
+            })
+
+            result = await analyzer.process_audio_chunk(
+                audio_b64=audio_b64,
+                task_list_id=UUID(task_list_id),
+                mime_type="audio/webm",
+            )
+
+            transcript = result["transcript"]
+            analysis = result["analysis"]
+            task_updates = result["task_updates"]
+
+            # Send transcript
+            await _send_json(websocket, {
+                "type": "transcript",
+                "text": transcript.text,
+                "timestamp": timestamp,
+                "confidence": transcript.confidence,
+                "language": transcript.language,
+            })
+
+            # Notify: analyzing
+            await _send_json(websocket, {
+                "type": "analysis_progress",
+                "stage": "analyzing",
+                "message": "Analyzing with LLM...",
+                "progress": 0.6,
+            })
+
+            # Send task updates
+            for update in task_updates:
+                await _send_json(websocket, {
+                    "type": "task_update",
+                    "task_id": update["task_id"],
+                    "status": update["status"],
+                    "summary": update["summary"],
+                    "llm_response": update["llm_response"],
+                    "confidence": update["confidence"],
+                    "timestamp": timestamp,
+                })
+
+            # Notify: complete
+            await _send_json(websocket, {
+                "type": "analysis_progress",
+                "stage": "complete",
+                "message": f"Analysis complete. {len(task_updates)} task(s) updated.",
+                "progress": 1.0,
+            })
+
+        except Exception as e:
+            logger.error(f"Audio processing failed: {e}")
+            await _send_json(websocket, {
+                "type": "error",
+                "message": f"Processing failed: {str(e)}",
+                "code": "PROCESSING_FAILED",
+            })

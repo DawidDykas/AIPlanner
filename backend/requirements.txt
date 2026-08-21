@@ -1,0 +1,29 @@
+# AI Planner - Backend Dependencies
+# Python 3.11+
+
+# ===== Core Framework =====
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+pydantic==2.10.4
+pydantic-settings==2.7.1
+
+# ===== Database =====
+sqlalchemy[asyncio]==2.0.36
+aiosqlite==0.20.0
+
+# ===== LangChain =====
+langchain==0.3.13
+langchain-core==0.3.28
+langchain-openai==0.2.14
+langchain-ollama==0.2.2
+
+# ===== OpenAI (for Whisper + GPT) =====
+openai==1.58.1
+
+# ===== Audio Processing =====
+# Local Whisper transcription
+faster-whisper==1.1.0
+
+# ===== Utilities =====
+python-dotenv==1.0.1
+python-multipart==0.0.19

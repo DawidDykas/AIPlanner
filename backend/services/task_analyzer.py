@@ -1,0 +1,193 @@
+"""Task analyzer - bridges Whisper transcription with LangChain analysis.
+
+This service coordinates the full pipeline:
+1. Receives audio chunks from WebSocket
+2. Sends to Whisper for transcription
+3. Fetches active tasks from database
+4. Sends transcription + tasks to LangChain for analysis
+5. Updates completed tasks in database
+6. Returns results for WebSocket broadcasting
+"""
+
+from __future__ import annotations
+
+import logging
+from typing import Any, Optional
+from uuid import UUID
+
+from config import Settings, get_settings
+from database import crud
+from schemas.task import TaskStatus
+from services.langchain_service import AnalysisResult, LangChainService
+from services.whisper_service import TranscriptionResult, WhisperService
+
+logger = logging.getLogger(__name__)
+
+
+class TaskAnalyzer:
+    """Orchestrates the full audio → transcription → LLM analysis → task update pipeline.
+
+    This is the core service that ties Whisper and LangChain together.
+    """
+
+    def __init__(self, settings: Optional[Settings] = None) -> None:
+        """Initialize the task analyzer.
+
+        Args:
+            settings: Application settings (uses global config if None)
+        """
+        self._settings = settings or get_settings()
+        self._whisper = WhisperService(self._settings)
+        self._langchain = LangChainService(self._settings)
+
+        logger.info("TaskAnalyzer initialized")
+
+    @property
+    def langchain(self) -> LangChainService:
+        """Access the LangChain service for provider management."""
+        return self._langchain
+
+    async def process_audio_chunk(
+        self,
+        audio_b64: str,
+        task_list_id: UUID,
+        *,
+        mime_type: str = "audio/webm",
+    ) -> dict[str, Any]:
+        """Process a single audio chunk through the full pipeline.
+
+        This is the main entry point called by the WebSocket handler.
+
+        Args:
+            audio_b64: Base64-encoded audio data
+            task_list_id: UUID of the task list to analyze against
+            mime_type: Audio MIME type (default: audio/webm)
+
+        Returns:
+            Dictionary with keys:
+                - transcript: TranscriptionResult
+                - analysis: AnalysisResult
+                - task_updates: list of dicts with updated task data
+
+        Raises:
+            RuntimeError: If any step in the pipeline fails
+            ValueError: If input data is invalid
+        """
+        logger.info(
+            "Processing audio chunk",
+            extra={"task_list_id": str(task_list_id), "mime_type": mime_type},
+        )
+
+        # Step 1: Transcribe audio with Whisper
+        try:
+            transcript = await self._whisper.transcribe_base64(
+                audio_b64, mime_type=mime_type
+            )
+            logger.info(
+                "Transcription complete",
+                extra={
+                    "text_length": len(transcript.text),
+                    "language": transcript.language,
+                    "confidence": transcript.confidence,
+                },
+            )
+        except Exception as e:
+            logger.error(f"Transcription failed: {e}")
+            raise RuntimeError(f"Transcription failed: {e}") from e
+
+        # Skip analysis if transcription is empty or too short
+        if len(transcript.text.strip()) < 5:
+            logger.info("Transcription too short, skipping analysis")
+            return {
+                "transcript": transcript,
+                "analysis": None,
+                "task_updates": [],
+            }
+
+        # Step 2: Fetch active tasks from database
+        active_tasks = await crud.get_active_tasks()
+        if not active_tasks:
+            logger.info("No active tasks to analyze")
+            return {
+                "transcript": transcript,
+                "analysis": None,
+                "task_updates": [],
+            }
+
+        # Format tasks for LangChain
+        task_dicts = [
+            {
+                "id": task.id,
+                "title": task.title,
+                "description": task.description,
+                "status": task.status,
+            }
+            for task in active_tasks
+        ]
+
+        # Step 3: Analyze with LangChain
+        try:
+            analysis = await self._langchain.analyze_transcription(
+                transcription=transcript.text,
+                tasks=task_dicts,
+            )
+        except Exception as e:
+            logger.error(f"LangChain analysis failed: {e}")
+            raise RuntimeError(f"LangChain analysis failed: {e}") from e
+
+        # Step 4: Update database for completed tasks
+        task_updates = []
+        for task_result in analysis.results:
+            if task_result.completed and task_result.task_id:
+                try:
+                    task_uuid = UUID(task_result.task_id)
+                    updated_task = await crud.update_task_by_llm(
+                        task_uuid,
+                        status=TaskStatus.COMPLETED.value,
+                        summary=task_result.summary,
+                        llm_response=task_result.llm_response,
+                        confidence=task_result.confidence,
+                    )
+                    if updated_task:
+                        task_updates.append({
+                            "task_id": str(updated_task.id),
+                            "title": updated_task.title,
+                            "status": updated_task.status,
+                            "summary": updated_task.summary,
+                            "llm_response": updated_task.llm_response,
+                            "confidence": updated_task.confidence,
+                        })
+                        logger.info(
+                            "Task marked as completed",
+                            extra={
+                                "task_id": task_result.task_id,
+                                "confidence": task_result.confidence,
+                            },
+                        )
+                except Exception as e:
+                    logger.error(
+                        f"Failed to update task {task_result.task_id}: {e}"
+                    )
+
+        return {
+            "transcript": transcript,
+            "analysis": analysis,
+            "task_updates": task_updates,
+        }
+
+    async def transcribe_only(
+        self,
+        audio_b64: str,
+        *,
+        mime_type: str = "audio/webm",
+    ) -> TranscriptionResult:
+        """Transcribe audio without analysis (for preview/debugging).
+
+        Args:
+            audio_b64: Base64-encoded audio data
+            mime_type: Audio MIME type
+
+        Returns:
+            TranscriptionResult
+        """
+        return await self._whisper.transcribe_base64(audio_b64, mime_type=mime_type)
