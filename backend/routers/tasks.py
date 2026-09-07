@@ -147,6 +147,7 @@ async def update_task(task_id: UUID, data: TaskUpdate) -> TaskResponse:
 @router.delete(
     "/{task_id}",
     status_code=status.HTTP_204_NO_CONTENT,
+    response_model=None,
     summary="Delete a task",
     description="Permanently delete a task.",
 )

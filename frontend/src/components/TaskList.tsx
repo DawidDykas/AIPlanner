@@ -9,8 +9,7 @@
  */
 
 import { useState, useCallback, useEffect } from "react";
-import { Plus, ListChecks, Trash2 } from "lucide-react";
-import { clsx } from "clsx";
+import { Plus, ListChecks } from "lucide-react";
 import { TaskItem } from "./TaskItem";
 import type { Task, TaskStatus } from "@/types";
 import {

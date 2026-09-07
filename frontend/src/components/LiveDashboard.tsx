@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
-import { Activity, Zap, CheckCircle2, Clock } from "lucide-react";
+import { Activity, Zap, CheckCircle2 } from "lucide-react";
 import { clsx } from "clsx";
 import type { WSTaskUpdate, WSAnalysisProgress, TaskStatus } from "@/types";
 

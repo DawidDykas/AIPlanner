@@ -8,8 +8,8 @@
  * - Automatic audio chunk streaming via WebSocket
  */
 
-import { useCallback, useEffect, useRef } from "react";
-import { Mic, MicOff, Pause, Play, Square } from "lucide-react";
+import { useCallback } from "react";
+import { Mic, Pause, Play, Square } from "lucide-react";
 import { clsx } from "clsx";
 import { useAudio } from "@/hooks/useAudio";
 import type { WSClientMessage } from "@/types";
@@ -37,7 +37,7 @@ function formatDuration(seconds: number): string {
 
 export function AudioRecorder({
   isConnected,
-  isListening,
+  isListening: _isListening,
   send,
   onStartListening,
   onStopListening,

@@ -26,7 +26,7 @@ import type {
 const DEFAULT_TASK_LIST_ID = "default-list";
 
 export function App() {
-  const [totalTasks, setTotalTasks] = useState(0);
+  const [totalTasks] = useState(0);
   const [completedTasks, setCompletedTasks] = useState(0);
 
   // Handle WebSocket messages
