@@ -124,7 +124,15 @@ class Settings(BaseSettings):
 
     @property
     def data_dir(self) -> Path:
-        """Return the data directory path."""
+        """Directory that must exist before the database is created.
+
+        Derived from the SQLite URL so a custom DATABASE_URL points at the
+        right location. Non-SQLite URLs fall back to ./data.
+        """
+        prefix = "sqlite+aiosqlite:///"
+        if self.database_url.startswith(prefix):
+            db_path = Path(self.database_url[len(prefix):])
+            return db_path.parent
         return Path("./data")
 
     model_config = {

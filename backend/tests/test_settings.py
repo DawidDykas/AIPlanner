@@ -1,0 +1,32 @@
+"""Settings tests (path derivation, provider validation)."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from config import Settings
+
+
+def test_data_dir_is_derived_from_sqlite_url() -> None:
+    settings = Settings(database_url="sqlite+aiosqlite:////tmp/aiplanner/db.sqlite")
+    assert settings.data_dir == Path("/tmp/aiplanner")
+
+
+def test_data_dir_supports_relative_paths() -> None:
+    settings = Settings(database_url="sqlite+aiosqlite:///./data/aiplanner.db")
+    assert settings.data_dir == Path("data")
+
+
+def test_data_dir_falls_back_for_non_sqlite_urls() -> None:
+    settings = Settings(database_url="postgresql+asyncpg://localhost/db")
+    assert settings.data_dir == Path("./data")
+
+
+def test_validate_for_provider_reports_missing_openai_key() -> None:
+    settings = Settings(
+        llm_provider="openai",
+        whisper_provider="faster-whisper",
+        openai_api_key="",
+    )
+    warnings = settings.validate_for_provider()
+    assert any("OPENAI_API_KEY" in warning for warning in warnings)
