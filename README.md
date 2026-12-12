@@ -132,61 +132,71 @@ git config core.hooksPath githooks
 
 ## API
 
-### REST Endpoints
+### REST
 
-| Method | Endpoint              | Opis                          |
-|--------|-----------------------|-------------------------------|
-| GET    | `/api/tasks`          | Lista wszystkich tasków       |
-| POST   | `/api/tasks`          | Dodaj nowy task               |
-| GET    | `/api/tasks/{id}`     | Szczegóły taska               |
-| PATCH  | `/api/tasks/{id}`     | Aktualizuj task               |
-| DELETE | `/api/tasks/{id}`     | Usuń task                     |
-| POST   | `/api/tasks/reorder`  | Zmień kolejność tasków        |
-| GET    | `/api/config/llm`     | Aktualna konfiguracja LLM     |
-| PATCH  | `/api/config/llm`     | Zmień providera LLM           |
+| Method | Endpoint             | Opis                                                              |
+|--------|----------------------|-------------------------------------------------------------------|
+| GET    | `/`                  | Info o serwisie                                                   |
+| GET    | `/health`            | Status + aktywny LLM (`llm_provider`, `model`) + Whisper          |
+| GET    | `/api/tasks`         | Lista wszystkich tasków                                           |
+| POST   | `/api/tasks`         | Dodaj task (`order` domyślnie `max+1`)                            |
+| GET    | `/api/tasks/{id}`    | Szczegóły taska                                                   |
+| PATCH  | `/api/tasks/{id}`    | Aktualizacja (m.in. `status`: `pending`/`in_progress`/`completed`)|
+| DELETE | `/api/tasks/{id}`    | Usuń task (204)                                                   |
+| POST   | `/api/tasks/reorder` | Ustaw kolejność wg przekazanych `order`                           |
+| GET    | `/api/config/llm`    | `{ "provider": "openai" / "opencode", "model": "..." }`            |
+| PATCH  | `/api/config/llm`    | `{ "provider"?: ..., "model"?: ... }` (waliduje klucz providera)  |
 
 ### WebSocket `/ws`
 
+`task_list_id` to **UUID sesji**, nie encja w bazie — projekt ma jedną globalną
+listę tasków. Sesję trzeba otworzyć przez `start_listening` przed wysłaniem audio.
+
 **Client → Server:**
+
 ```json
-{
-  "type": "audio_chunk",
-  "data": "<base64_encoded_audio>",
-  "task_list_id": "list-uuid"
-}
+{ "type": "start_listening", "task_list_id": "<uuid-v4>" }
+```
+```json
+{ "type": "audio_chunk", "data": "<base64_audio>", "timestamp": 12.5 }
+```
+```json
+{ "type": "stop_listening" }
+```
+```json
+{ "type": "ping" }
 ```
 
-**Server → Client (transkrypcja):**
-```json
-{
-  "type": "transcript",
-  "text": "Użytkownik mówi o architekturze mikroserwisów...",
-  "timestamp": 12.5,
-  "confidence": 0.92
-}
-```
+**Server → Client:**
 
-**Server → Client (aktualizacja taska):**
+```json
+{ "type": "status", "listening": true, "task_list_id": "<uuid>", "active_tasks": 2 }
+```
+```json
+{ "type": "analysis_progress", "stage": "transcribing", "message": "...", "progress": 0.2 }
+```
+```json
+{ "type": "transcript", "text": "...", "timestamp": 12.5, "confidence": 0.47, "language": "pl" }
+```
 ```json
 {
   "type": "task_update",
-  "task_id": "task-uuid",
+  "task_id": "<uuid>",
   "title": "Omów architekturę",
   "status": "completed",
-  "summary": "Omówiono architekturę mikroserwisów - podział na services, komunikacja przez API Gateway",
+  "summary": "...",
+  "llm_response": "...",
   "confidence": 0.87,
-  "llm_response": "Pełna odpowiedź modelu..."
+  "timestamp": 12.5
 }
+```
+```json
+{ "type": "error", "message": "...", "code": "PROCESSING_FAILED" }
 ```
 
-**Server → Client (błąd):**
-```json
-{
-  "type": "error",
-  "message": "Whisper API timeout",
-  "code": "TRANSCRIPTION_FAILED"
-}
-```
+Kody błędów: `INVALID_JSON`, `UNKNOWN_MESSAGE_TYPE`, `MISSING_TASK_LIST_ID`,
+`INVALID_TASK_LIST_ID`, `NOT_LISTENING`, `NO_TASK_LIST`, `EMPTY_AUDIO`,
+`PROCESSING_FAILED`.
 
 ## Konfiguracja LLM
 
@@ -213,6 +223,29 @@ FASTER_WHISPER_DEVICE=cpu
 
 Backend **nie wystartuje** (fail-fast), jeśli brakuje klucza dla wybranego
 `LLM_PROVIDER` (albo dla `WHISPER_PROVIDER=openai`).
+
+### Zmienne środowiskowe
+
+Wszystkie zmienne są opcjonalne poza kluczem wymaganym przez wybrany provider.
+
+| Zmienna | Domyślnie | Opis |
+|---------|-----------|------|
+| `LLM_PROVIDER` | `openai` | `openai` albo `opencode` |
+| `OPENAI_API_KEY` | — | Wymagane gdy `LLM_PROVIDER=openai` lub `WHISPER_PROVIDER=openai` |
+| `OPENAI_MODEL` | `gpt-4o` | Model OpenAI do analizy tasków |
+| `OPENCODE_API_KEY` | — | Wymagane gdy `LLM_PROVIDER=opencode` (`oc_sk_...`) |
+| `OPENCODE_BASE_URL` | `https://opencode.ai/inference/openai/v1` | Endpoint OpenAI-compatible |
+| `OPENCODE_MODEL` | `deepseek-v4.1-flash` | Model OpenCode |
+| `WHISPER_PROVIDER` | `faster-whisper` | `faster-whisper` (lokalnie) albo `openai` |
+| `FASTER_WHISPER_MODEL` | `small` | `tiny`, `base`, `small`, `medium`, `large-v2` |
+| `FASTER_WHISPER_DEVICE` | `cpu` | `cpu` albo `cuda` |
+| `OPENAI_WHISPER_MODEL` | `whisper-1` | Tylko gdy `WHISPER_PROVIDER=openai` |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./data/aiplanner.db` | Baza danych |
+| `CORS_ORIGINS` | `http://localhost:5173` | Lista originów po przecinku |
+| `LOG_LEVEL` | `INFO` | Poziom logów (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+
+Docker ustawia dodatkowo `HF_HOME=/app/models` (cache modelu Whisper w wolumenie
+`whisper_models`) — to nie jest zmienna `Settings`.
 
 ## Struktura projektu
 
