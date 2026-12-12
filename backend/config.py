@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings
@@ -31,7 +32,21 @@ class Settings(BaseSettings):
     )
     openai_whisper_model: str = Field(
         default="whisper-1",
-        description="OpenAI Whisper transcription model",
+        description="OpenAI Whisper transcription model (when whisper_provider=openai)",
+    )
+
+    # --- Whisper (local by default) ---
+    whisper_provider: Literal["faster-whisper", "openai"] = Field(
+        default="faster-whisper",
+        description="Transcription backend: local faster-whisper or OpenAI API",
+    )
+    faster_whisper_model: str = Field(
+        default="medium",
+        description="faster-whisper model size: tiny, base, small, medium, large-v2",
+    )
+    faster_whisper_device: str = Field(
+        default="cpu",
+        description="Device for faster-whisper: cpu or cuda",
     )
 
     # --- Application ---
@@ -62,8 +77,8 @@ class Settings(BaseSettings):
         """
         if not self.openai_api_key:
             raise RuntimeError(
-                "OPENAI_API_KEY is required for LLM analysis and Whisper "
-                "transcription. Set it in .env."
+                "OPENAI_API_KEY is required for LLM task analysis. Set it in .env. "
+                "(Whisper transcription runs locally via faster-whisper.)"
             )
 
     @property

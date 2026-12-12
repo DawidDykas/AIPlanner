@@ -1,23 +1,24 @@
-"""Whisper transcription service (OpenAI API).
+"""Whisper transcription service.
 
-Accepts raw audio bytes (or base64) and returns a structured transcription
-result using the OpenAI Whisper API.
+Transcription runs locally by default (faster-whisper on CPU/GPU). The OpenAI
+Whisper API remains available as an optional backend via WHISPER_PROVIDER.
 """
 
 from __future__ import annotations
 
 import asyncio
 import base64
-import io
 import logging
 import math
+import tempfile
 from dataclasses import dataclass
+from pathlib import Path
 
 from config import Settings, get_settings
 
 logger = logging.getLogger(__name__)
 
-# Map MIME types to the file extension the API expects.
+# Map MIME types to a file extension the backends understand.
 _EXT_MAP = {
     "audio/webm": ".webm",
     "audio/wav": ".wav",
@@ -48,18 +49,29 @@ class TranscriptionResult:
 
 
 class WhisperService:
-    """Transcribe audio via the OpenAI Whisper API."""
+    """Unified interface for audio transcription via Whisper."""
 
     def __init__(self, settings: Settings | None = None) -> None:
-        """Initialize the Whisper service.
+        """Initialize the service with the configured backend.
 
         Args:
             settings: Application settings (uses global config if None)
         """
         self._settings = settings or get_settings()
+        self._provider = self._settings.whisper_provider
+        self._local_model = None
+        self._openai_client = None
+
         logger.info(
             "WhisperService initialized",
-            extra={"model": self._settings.openai_whisper_model},
+            extra={
+                "provider": self._provider,
+                "model": (
+                    self._settings.faster_whisper_model
+                    if self._provider == "faster-whisper"
+                    else self._settings.openai_whisper_model
+                ),
+            },
         )
 
     async def transcribe_audio_bytes(
@@ -79,11 +91,16 @@ class WhisperService:
 
         Raises:
             RuntimeError: If transcription fails
-            ValueError: If audio_data is empty
+            ValueError: If audio_data is empty or the provider is unknown
         """
         if not audio_data:
             raise ValueError("Audio data cannot be empty")
-        return await self._transcribe_openai(audio_data, mime_type)
+
+        if self._provider == "faster-whisper":
+            return await self._transcribe_faster_whisper(audio_data, mime_type)
+        if self._provider == "openai":
+            return await self._transcribe_openai(audio_data, mime_type)
+        raise ValueError(f"Unknown Whisper provider: {self._provider}")
 
     async def transcribe_base64(
         self,
@@ -111,33 +128,123 @@ class WhisperService:
 
         return await self.transcribe_audio_bytes(audio_bytes, mime_type=mime_type)
 
+    # ------------------------------------------------------------------
+    # Local faster-whisper
+    # ------------------------------------------------------------------
+
+    def _get_local_model(self):
+        """Lazy-load the faster-whisper model (heavy import + weights)."""
+        if self._local_model is None:
+            from faster_whisper import WhisperModel
+
+            logger.info(
+                "Loading faster-whisper model",
+                extra={
+                    "model": self._settings.faster_whisper_model,
+                    "device": self._settings.faster_whisper_device,
+                },
+            )
+            self._local_model = WhisperModel(
+                self._settings.faster_whisper_model,
+                device=self._settings.faster_whisper_device,
+            )
+        return self._local_model
+
+    async def _transcribe_faster_whisper(
+        self,
+        audio_data: bytes,
+        mime_type: str,
+    ) -> TranscriptionResult:
+        """Transcribe locally with faster-whisper."""
+        ext = _EXT_MAP.get(mime_type, ".webm")
+
+        def _transcribe() -> TranscriptionResult:
+            model = self._get_local_model()
+            with tempfile.NamedTemporaryFile(suffix=ext, delete=False) as tmp:
+                tmp.write(audio_data)
+                tmp_path = tmp.name
+
+            try:
+                segments_iter, info = model.transcribe(
+                    tmp_path,
+                    language="pl",
+                    beam_size=5,
+                    vad_filter=True,
+                )
+
+                all_segments: list[tuple[float, float, str]] = []
+                text_parts: list[str] = []
+                logprobs: list[float] = []
+                for segment in segments_iter:
+                    all_segments.append((segment.start, segment.end, segment.text))
+                    text_parts.append(segment.text.strip())
+                    avg_logprob = getattr(segment, "avg_logprob", None)
+                    if isinstance(avg_logprob, int | float):
+                        logprobs.append(float(avg_logprob))
+
+                confidence = 0.85
+                if logprobs:
+                    mean_logprob = sum(logprobs) / len(logprobs)
+                    confidence = min(1.0, max(0.0, math.exp(mean_logprob)))
+
+                return TranscriptionResult(
+                    text=" ".join(text_parts),
+                    language=info.language,
+                    confidence=confidence,
+                    duration=info.duration,
+                    segments=tuple(all_segments),
+                )
+            finally:
+                Path(tmp_path).unlink(missing_ok=True)
+
+        try:
+            result = await asyncio.to_thread(_transcribe)
+        except Exception as e:
+            logger.error(f"faster-whisper transcription failed: {e}")
+            raise RuntimeError(f"faster-whisper transcription failed: {e}") from e
+
+        logger.info(
+            "faster-whisper transcription complete",
+            extra={
+                "text_length": len(result.text),
+                "language": result.language,
+                "duration": result.duration,
+                "segments_count": len(result.segments),
+            },
+        )
+        return result
+
+    # ------------------------------------------------------------------
+    # OpenAI Whisper API
+    # ------------------------------------------------------------------
+
+    def _get_openai_client(self):
+        """Return a reused AsyncOpenAI client (created lazily)."""
+        if self._openai_client is None:
+            from openai import AsyncOpenAI
+
+            self._openai_client = AsyncOpenAI(api_key=self._settings.openai_api_key)
+        return self._openai_client
+
     async def _transcribe_openai(
         self,
         audio_data: bytes,
         mime_type: str,
     ) -> TranscriptionResult:
         """Transcribe using the OpenAI Whisper API."""
-        import openai
-
         if not self._settings.openai_api_key:
             raise RuntimeError("OPENAI_API_KEY is not configured.")
 
         ext = _EXT_MAP.get(mime_type, ".webm")
-        audio_file = io.BytesIO(audio_data)
-        audio_file.name = f"audio{ext}"
+        client = self._get_openai_client()
 
-        def _call_api() -> dict:
-            """Synchronous OpenAI API call (runs in a thread pool)."""
-            client = openai.OpenAI(api_key=self._settings.openai_api_key)
-            return client.audio.transcriptions.create(
+        try:
+            result = await client.audio.transcriptions.create(
                 model=self._settings.openai_whisper_model,
-                file=audio_file,
+                file=(f"audio{ext}", audio_data, mime_type),
                 response_format="verbose_json",
                 language="pl",
             )
-
-        try:
-            result = await asyncio.to_thread(_call_api)
 
             segments: tuple[tuple[float, float, str], ...] = ()
             if hasattr(result, "segments") and result.segments:
@@ -145,7 +252,6 @@ class WhisperService:
                     (segment.start, segment.end, segment.text) for segment in result.segments
                 )
 
-            # Derive confidence from the mean segment log-probability.
             confidence = 0.9
             if segments and hasattr(result.segments[0], "avg_logprob"):
                 logprobs = [getattr(seg, "avg_logprob", -1.0) for seg in result.segments]
@@ -153,7 +259,6 @@ class WhisperService:
                 confidence = min(1.0, max(0.0, math.exp(mean_logprob)))
 
             duration = getattr(result, "duration", 0.0)
-
             logger.info(
                 "OpenAI transcription complete",
                 extra={
@@ -162,7 +267,6 @@ class WhisperService:
                     "duration": duration,
                 },
             )
-
             return TranscriptionResult(
                 text=result.text.strip(),
                 language=getattr(result, "language", "pl"),
@@ -170,7 +274,6 @@ class WhisperService:
                 duration=duration,
                 segments=segments,
             )
-
         except Exception as e:
             logger.error(f"OpenAI transcription failed: {e}")
             raise RuntimeError(f"OpenAI transcription failed: {e}") from e

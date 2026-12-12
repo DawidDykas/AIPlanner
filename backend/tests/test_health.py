@@ -24,5 +24,5 @@ def test_health_reports_providers() -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["status"] == "healthy"
-    assert body["whisper_model"] == "whisper-1"
-    assert body["model"]
+    assert body["whisper_provider"] in {"faster-whisper", "openai"}
+    assert body["whisper_model"]

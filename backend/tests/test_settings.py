@@ -38,3 +38,7 @@ def test_validate_or_raise_rejects_missing_key() -> None:
 
 def test_validate_or_raise_accepts_configured_key() -> None:
     Settings(openai_api_key="sk-test").validate_or_raise()
+
+
+def test_whisper_is_local_by_default() -> None:
+    assert Settings().whisper_provider == "faster-whisper"

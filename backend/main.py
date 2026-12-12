@@ -159,7 +159,12 @@ def create_app() -> FastAPI:
             "service": "ai-planner",
             "version": "0.1.0",
             "model": settings.openai_model,
-            "whisper_model": settings.openai_whisper_model,
+            "whisper_provider": settings.whisper_provider,
+            "whisper_model": (
+                settings.faster_whisper_model
+                if settings.whisper_provider == "faster-whisper"
+                else settings.openai_whisper_model
+            ),
         }
 
     return app
