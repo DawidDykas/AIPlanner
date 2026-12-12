@@ -97,6 +97,9 @@ export function useWebSocket(
   const wsRef = useRef<WebSocket | null>(null);
   const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  // Source of truth for backoff; state mirrors it for the UI but must not be a
+  // dependency of `connect`, otherwise every retry rebuilds the callback.
+  const retryCountRef = useRef(0);
 
   // Stable callback refs
   const onTranscriptRef = useRef(onTranscript);
@@ -186,6 +189,7 @@ export function useWebSocket(
       ws.onopen = () => {
         if (!mountedRef.current) return;
         updateState("connected");
+        retryCountRef.current = 0;
         setRetryCount(0);
         console.log("WebSocket connected");
       };
@@ -202,17 +206,19 @@ export function useWebSocket(
           updateState("error");
 
           // Auto-reconnect with exponential backoff
-          if (autoReconnect && retryCount < maxRetries) {
+          if (autoReconnect && retryCountRef.current < maxRetries) {
+            const attempt = retryCountRef.current;
             const delay = Math.min(
-              RECONNECT_BASE_DELAY * Math.pow(2, retryCount),
+              RECONNECT_BASE_DELAY * Math.pow(2, attempt),
               RECONNECT_MAX_DELAY
             );
+            retryCountRef.current += 1;
+            setRetryCount(retryCountRef.current);
             console.log(
-              `Reconnecting in ${delay}ms (attempt ${retryCount + 1}/${maxRetries})`
+              `Reconnecting in ${delay}ms (attempt ${attempt + 1}/${maxRetries})`
             );
             retryTimeoutRef.current = setTimeout(() => {
               if (mountedRef.current) {
-                setRetryCount((c) => c + 1);
                 connect();
               }
             }, delay);
@@ -227,13 +233,15 @@ export function useWebSocket(
     } catch {
       updateState("error");
     }
-  }, [url, autoReconnect, maxRetries, retryCount, handleMessage, updateState]);
+  }, [url, autoReconnect, maxRetries, handleMessage, updateState]);
 
   const disconnect = useCallback(() => {
     if (retryTimeoutRef.current) {
       clearTimeout(retryTimeoutRef.current);
       retryTimeoutRef.current = null;
     }
+    retryCountRef.current = 0;
+    setRetryCount(0);
     if (wsRef.current) {
       wsRef.current.close(1000, "Client disconnect");
       wsRef.current = null;
@@ -249,19 +257,23 @@ export function useWebSocket(
     }
   }, []);
 
-  // Cleanup on unmount
+  // Connect on mount and clean up on unmount. `connect` is stable (it no
+  // longer depends on retry state), so this runs exactly once per mount.
   useEffect(() => {
     mountedRef.current = true;
+    connect();
     return () => {
       mountedRef.current = false;
       if (retryTimeoutRef.current) {
         clearTimeout(retryTimeoutRef.current);
+        retryTimeoutRef.current = null;
       }
       if (wsRef.current) {
         wsRef.current.close();
+        wsRef.current = null;
       }
     };
-  }, []);
+  }, [connect]);
 
   return {
     state,

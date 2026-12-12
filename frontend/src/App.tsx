@@ -5,11 +5,12 @@
  * This is the root of the component tree.
  */
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Wifi, WifiOff, Radio } from "lucide-react";
 import { clsx } from "clsx";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { createId } from "@/lib/id";
+import { buildWebSocketUrl } from "@/lib/wsUrl";
 import { TaskList } from "@/components/TaskList";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { TranscriptView } from "@/components/TranscriptView";
@@ -26,6 +27,8 @@ import type {
 export function App() {
   // Stable per-tab session identifier. The backend validates this as a UUID.
   const [taskListId] = useState<string>(() => createId());
+  // Same-origin WS URL, routed through the Vite/proxy to the backend.
+  const wsUrl = useMemo(() => buildWebSocketUrl(window.location), []);
   const [totalTasks] = useState(0);
   const [completedTasks, setCompletedTasks] = useState(0);
 
@@ -72,7 +75,7 @@ export function App() {
     lastError,
     status: wsStatus,
   } = useWebSocket({
-    url: `ws://${window.location.hostname}:8000/ws`,
+    url: wsUrl,
     onTranscript: handleTranscript,
     onTaskUpdate: handleTaskUpdate,
     onAnalysisProgress: handleProgress,
