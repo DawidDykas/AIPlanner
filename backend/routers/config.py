@@ -7,7 +7,7 @@ Endpoints:
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 
 from config import get_settings
 from schemas.task import LLMConfigResponse, LLMConfigUpdate
@@ -43,7 +43,7 @@ async def get_llm_config() -> LLMConfigResponse:
     summary="Update LLM configuration",
     description="Switch LLM provider and/or model at runtime.",
 )
-async def update_llm_config(data: LLMConfigUpdate) -> LLMConfigResponse:
+async def update_llm_config(data: LLMConfigUpdate, request: Request) -> LLMConfigResponse:
     """Update LLM provider configuration.
 
     Input:
@@ -54,7 +54,7 @@ async def update_llm_config(data: LLMConfigUpdate) -> LLMConfigResponse:
         Updated LLMConfigResponse
 
     Raises:
-        400: Invalid provider
+        400: Invalid provider or missing credentials
     """
 
     if data.provider not in ("openai", "ollama"):
@@ -64,14 +64,22 @@ async def update_llm_config(data: LLMConfigUpdate) -> LLMConfigResponse:
         )
 
     settings = get_settings()
+    if data.provider == "openai" and not settings.openai_api_key:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="OPENAI_API_KEY is not configured; cannot switch to OpenAI.",
+        )
 
-    # Update settings
-    settings.llm_provider = data.provider  # type: ignore
-    if data.model:
-        if data.provider == "openai":
-            settings.openai_model = data.model  # type: ignore
-        else:
-            settings.ollama_model = data.model  # type: ignore
+    analyzer = getattr(request.app.state, "analyzer", None)
+    if analyzer is not None:
+        analyzer.langchain.switch_provider(data.provider, data.model)
+    else:
+        settings.llm_provider = data.provider  # type: ignore
+        if data.model:
+            if data.provider == "openai":
+                settings.openai_model = data.model  # type: ignore
+            else:
+                settings.ollama_model = data.model  # type: ignore
 
     return LLMConfigResponse(
         provider=settings.llm_provider,
