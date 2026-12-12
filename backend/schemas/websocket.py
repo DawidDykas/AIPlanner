@@ -63,11 +63,13 @@ class WSStartListening(BaseModel):
 
     Input:
         type: "start_listening"
-        task_list_id: UUID    - Task list to analyze against
+        task_list_id: UUID    - Session/task list to analyze against
+        language: "pl"|"en"   - Processing language (Whisper + LLM output)
     """
 
     type: Literal["start_listening"] = "start_listening"
     task_list_id: UUID
+    language: Literal["pl", "en"] = "pl"
 
 
 class WSStopListening(BaseModel):
@@ -191,6 +193,7 @@ class WSStatus(BaseModel):
     listening: bool
     task_list_id: UUID | None = None
     active_tasks: int = 0
+    language: Literal["pl", "en"] = "pl"
 
 
 # ---------------------------------------------------------------------------

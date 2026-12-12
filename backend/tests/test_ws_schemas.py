@@ -13,6 +13,12 @@ from schemas.websocket import WSStartListening, WSTaskUpdate
 def test_start_listening_sets_message_type() -> None:
     message = WSStartListening(task_list_id=str(uuid.uuid4()))
     assert message.type == "start_listening"
+    assert message.language == "pl"
+
+
+def test_start_listening_rejects_unknown_language() -> None:
+    with pytest.raises(ValidationError):
+        WSStartListening(task_list_id=str(uuid.uuid4()), language="de")
 
 
 def test_start_listening_rejects_non_uuid_task_list_id() -> None:

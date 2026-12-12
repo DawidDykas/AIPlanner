@@ -79,12 +79,14 @@ class WhisperService:
         audio_data: bytes,
         *,
         mime_type: str = "audio/webm",
+        language: str = "pl",
     ) -> TranscriptionResult:
         """Transcribe raw audio bytes.
 
         Args:
             audio_data: Raw audio bytes (any format supported by Whisper)
             mime_type: MIME type hint (audio/webm, audio/wav, audio/mp3, etc.)
+            language: Forced transcription language (ISO-639-1, e.g. pl/en)
 
         Returns:
             TranscriptionResult with text, language, confidence, duration
@@ -97,9 +99,9 @@ class WhisperService:
             raise ValueError("Audio data cannot be empty")
 
         if self._provider == "faster-whisper":
-            return await self._transcribe_faster_whisper(audio_data, mime_type)
+            return await self._transcribe_faster_whisper(audio_data, mime_type, language)
         if self._provider == "openai":
-            return await self._transcribe_openai(audio_data, mime_type)
+            return await self._transcribe_openai(audio_data, mime_type, language)
         raise ValueError(f"Unknown Whisper provider: {self._provider}")
 
     async def transcribe_base64(
@@ -107,12 +109,14 @@ class WhisperService:
         audio_b64: str,
         *,
         mime_type: str = "audio/webm",
+        language: str = "pl",
     ) -> TranscriptionResult:
         """Transcribe base64-encoded audio data.
 
         Args:
             audio_b64: Base64-encoded audio string
             mime_type: MIME type hint
+            language: Forced transcription language (ISO-639-1, e.g. pl/en)
 
         Returns:
             TranscriptionResult
@@ -126,7 +130,9 @@ class WhisperService:
         except Exception as e:
             raise ValueError(f"Invalid base64 audio data: {e}") from e
 
-        return await self.transcribe_audio_bytes(audio_bytes, mime_type=mime_type)
+        return await self.transcribe_audio_bytes(
+            audio_bytes, mime_type=mime_type, language=language
+        )
 
     # ------------------------------------------------------------------
     # Local faster-whisper
@@ -154,6 +160,7 @@ class WhisperService:
         self,
         audio_data: bytes,
         mime_type: str,
+        language: str,
     ) -> TranscriptionResult:
         """Transcribe locally with faster-whisper."""
         ext = _EXT_MAP.get(mime_type, ".webm")
@@ -167,7 +174,7 @@ class WhisperService:
             try:
                 segments_iter, info = model.transcribe(
                     tmp_path,
-                    language="pl",
+                    language=language,
                     beam_size=5,
                     vad_filter=True,
                 )
@@ -230,6 +237,7 @@ class WhisperService:
         self,
         audio_data: bytes,
         mime_type: str,
+        language: str,
     ) -> TranscriptionResult:
         """Transcribe using the OpenAI Whisper API."""
         if not self._settings.openai_api_key:
@@ -243,7 +251,7 @@ class WhisperService:
                 model=self._settings.openai_whisper_model,
                 file=(f"audio{ext}", audio_data, mime_type),
                 response_format="verbose_json",
-                language="pl",
+                language=language,
             )
 
             segments: tuple[tuple[float, float, str], ...] = ()
@@ -269,7 +277,7 @@ class WhisperService:
             )
             return TranscriptionResult(
                 text=result.text.strip(),
-                language=getattr(result, "language", "pl"),
+                language=getattr(result, "language", language),
                 confidence=confidence,
                 duration=duration,
                 segments=segments,

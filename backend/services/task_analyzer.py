@@ -57,6 +57,7 @@ class TaskAnalyzer:
         task_list_id: UUID,
         *,
         mime_type: str = "audio/webm",
+        language: str = "pl",
         on_transcript: TranscriptCallback | None = None,
         on_analysis_start: ProgressCallback | None = None,
     ) -> dict[str, Any]:
@@ -68,6 +69,7 @@ class TaskAnalyzer:
             audio_b64: Base64-encoded audio data
             task_list_id: UUID of the task list to analyze against
             mime_type: Audio MIME type (default: audio/webm)
+            language: Processing language (pl/en) for Whisper and LLM output
             on_transcript: Optional callback fired as soon as transcription is
                 ready, so the client can display it before LLM analysis.
             on_analysis_start: Optional callback fired right before the LLM call.
@@ -84,13 +86,17 @@ class TaskAnalyzer:
         """
         logger.info(
             "Processing audio chunk",
-            extra={"task_list_id": str(task_list_id), "mime_type": mime_type},
+            extra={
+                "task_list_id": str(task_list_id),
+                "mime_type": mime_type,
+                "language": language,
+            },
         )
 
         # Step 1: Transcribe audio with Whisper
         try:
             transcript = await self._whisper.transcribe_base64(
-                audio_b64, mime_type=mime_type
+                audio_b64, mime_type=mime_type, language=language
             )
             logger.info(
                 "Transcription complete",
@@ -145,6 +151,7 @@ class TaskAnalyzer:
             analysis = await self._langchain.analyze_transcription(
                 transcription=transcript.text,
                 tasks=task_dicts,
+                language=language,
             )
         except Exception as e:
             logger.error("LangChain analysis failed: %s", e)
@@ -181,7 +188,7 @@ class TaskAnalyzer:
                         )
                 except Exception as e:
                     logger.error(
-                        f"Failed to update task {task_result.task_id}: {e}"
+                        "Failed to update task %s: %s", task_result.task_id, e
                     )
 
         return {
@@ -195,14 +202,18 @@ class TaskAnalyzer:
         audio_b64: str,
         *,
         mime_type: str = "audio/webm",
+        language: str = "pl",
     ) -> TranscriptionResult:
         """Transcribe audio without analysis (for preview/debugging).
 
         Args:
             audio_b64: Base64-encoded audio data
             mime_type: Audio MIME type
+            language: Forced transcription language (pl/en)
 
         Returns:
             TranscriptionResult
         """
-        return await self._whisper.transcribe_base64(audio_b64, mime_type=mime_type)
+        return await self._whisper.transcribe_base64(
+            audio_b64, mime_type=mime_type, language=language
+        )

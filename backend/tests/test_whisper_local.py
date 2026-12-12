@@ -22,21 +22,32 @@ class _Info:
 
 
 class _FakeModel:
+    def __init__(self, expected_language: str) -> None:
+        self.expected_language = expected_language
+        self.seen_language: str | None = None
+
     def transcribe(self, _path: str, language: str, beam_size: int, vad_filter: bool):
-        assert language == "pl"
+        self.seen_language = language
+        assert language == self.expected_language
         assert beam_size == 5
         assert vad_filter is True
         return iter([_Segment()]), _Info()
 
 
-def test_local_transcription_returns_text_and_confidence(monkeypatch) -> None:
+def _service(monkeypatch, expected_language: str) -> tuple[WhisperService, _FakeModel]:
     settings = Settings(
         whisper_provider="faster-whisper",
         faster_whisper_model="tiny",
         openai_api_key="unused",
     )
     service = WhisperService(settings)
-    monkeypatch.setattr(service, "_get_local_model", lambda: _FakeModel())
+    model = _FakeModel(expected_language)
+    monkeypatch.setattr(service, "_get_local_model", lambda: model)
+    return service, model
+
+
+def test_local_transcription_returns_text_and_confidence(monkeypatch) -> None:
+    service, model = _service(monkeypatch, "pl")
 
     result = asyncio.run(
         service.transcribe_audio_bytes(b"RIFF....", mime_type="audio/wav")
@@ -47,3 +58,16 @@ def test_local_transcription_returns_text_and_confidence(monkeypatch) -> None:
     assert math.isclose(result.confidence, math.exp(-0.1), rel_tol=1e-9)
     assert result.duration == 1.0
     assert result.segments == ((0.0, 1.0, " dzien dobry"),)
+    assert model.seen_language == "pl"
+
+
+def test_local_transcription_forces_requested_language(monkeypatch) -> None:
+    service, model = _service(monkeypatch, "en")
+
+    asyncio.run(
+        service.transcribe_base64(
+            "UklGRg==", mime_type="audio/webm", language="en"
+        )
+    )
+
+    assert model.seen_language == "en"

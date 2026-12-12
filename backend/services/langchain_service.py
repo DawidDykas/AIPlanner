@@ -121,6 +121,19 @@ Return a JSON object with this EXACT structure:
 Analyze each task and return your response as valid JSON only.\
 """
 
+LANGUAGE_NAMES = {"pl": "Polish", "en": "English"}
+
+
+def language_instruction(language: str) -> str:
+    """Return the system-prompt directive for the requested output language."""
+    name = LANGUAGE_NAMES.get(language)
+    if name is None:
+        return "Respond in the same language as the transcription."
+    return (
+        f"Write every summary and llm_response in {name}, "
+        f"regardless of the language of the task titles."
+    )
+
 
 # ---------------------------------------------------------------------------
 # LangChain Service
@@ -235,6 +248,8 @@ class LangChainService:
         self,
         transcription: str,
         tasks: list[dict[str, Any]],
+        *,
+        language: str = "pl",
     ) -> AnalysisResult:
         """Analyze a transcription against a list of tasks using LangChain.
 
@@ -266,6 +281,7 @@ class LangChainService:
             extra={
                 "transcription_length": len(transcription),
                 "task_count": len(tasks),
+                "language": language,
             },
         )
 
@@ -279,8 +295,9 @@ class LangChainService:
         )
 
         # Build LangChain prompt
+        system_prompt = f"{ANALYSIS_SYSTEM_PROMPT}\n{language_instruction(language)}"
         prompt = ChatPromptTemplate.from_messages([
-            ("system", ANALYSIS_SYSTEM_PROMPT),
+            ("system", system_prompt),
             ("human", ANALYSIS_USER_PROMPT),
         ])
 

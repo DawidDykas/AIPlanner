@@ -53,6 +53,31 @@ def test_start_listening_rejects_non_uuid() -> None:
         assert message["code"] == "INVALID_TASK_LIST_ID"
 
 
+def test_start_listening_rejects_unknown_language() -> None:
+    with TestClient(app) as client, _connect(client) as ws:
+        ws.receive_json()
+        ws.send_json({
+            "type": "start_listening",
+            "task_list_id": str(uuid.uuid4()),
+            "language": "de",
+        })
+        message = ws.receive_json()
+        assert message["code"] == "INVALID_LANGUAGE"
+
+
+def test_start_listening_reports_language() -> None:
+    with TestClient(app) as client, _connect(client) as ws:
+        ws.receive_json()
+        ws.send_json({
+            "type": "start_listening",
+            "task_list_id": str(uuid.uuid4()),
+            "language": "en",
+        })
+        message = ws.receive_json()
+        assert message["listening"] is True
+        assert message["language"] == "en"
+
+
 def test_audio_chunk_before_listening_is_rejected() -> None:
     with TestClient(app) as client, _connect(client) as ws:
         ws.receive_json()
@@ -78,9 +103,11 @@ def test_stop_listening_returns_status() -> None:
     session_id = str(uuid.uuid4())
     with TestClient(app) as client, _connect(client) as ws:
         ws.receive_json()
-        ws.send_json({"type": "start_listening", "task_list_id": session_id})
+        ws.send_json({"type": "start_listening", "task_list_id": session_id,
+                      "language": "en"})
         ws.receive_json()
         ws.send_json({"type": "stop_listening"})
         message = ws.receive_json()
         assert message["type"] == "status"
         assert message["listening"] is False
+        assert message["language"] == "en"

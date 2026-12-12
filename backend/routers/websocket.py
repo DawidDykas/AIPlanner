@@ -181,6 +181,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         "listening": False,
         "task_list_id": None,
         "active_tasks": initial_active,
+        "language": "pl",
     })
 
     try:
@@ -226,10 +227,20 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     })
                     continue
 
+                language = message.get("language", "pl")
+                if language not in ("pl", "en"):
+                    await _send_json(websocket, {
+                        "type": "error",
+                        "message": "language must be 'pl' or 'en'",
+                        "code": "INVALID_LANGUAGE",
+                    })
+                    continue
+
                 manager.update_session(
                     websocket,
                     task_list_id=task_list_id,
                     listening=True,
+                    language=language,
                 )
 
                 active_tasks = await crud.get_active_tasks()
@@ -238,11 +249,12 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     "listening": True,
                     "task_list_id": task_list_id,
                     "active_tasks": len(active_tasks),
+                    "language": language,
                 })
 
                 logger.info(
                     "Listening started",
-                    extra={"task_list_id": task_list_id},
+                    extra={"task_list_id": task_list_id, "language": language},
                 )
                 continue
 
@@ -255,6 +267,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     "listening": False,
                     "task_list_id": session.get("task_list_id") if session else None,
                     "active_tasks": active_tasks,
+                    "language": (session.get("language") if session else None) or "pl",
                 })
                 logger.info(
                     "Listening stopped",
@@ -299,6 +312,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                         audio_b64=audio_data,
                         task_list_id=task_list_id,
                         timestamp=timestamp,
+                        language=session.get("language", "pl"),
                     )
                 )
                 continue
@@ -323,6 +337,7 @@ async def _process_audio_chunk(
     audio_b64: str,
     task_list_id: str,
     timestamp: float,
+    language: str = "pl",
 ) -> None:
     """Process an audio chunk through the full pipeline.
 
@@ -334,6 +349,7 @@ async def _process_audio_chunk(
         audio_b64: Base64-encoded audio data
         task_list_id: Task list UUID string
         timestamp: Audio timestamp in seconds
+        language: Processing language (pl/en) from the session
     """
     from services.task_analyzer import TaskAnalyzer
     from services.whisper_service import TranscriptionResult
@@ -392,6 +408,7 @@ async def _process_audio_chunk(
                 audio_b64=audio_b64,
                 task_list_id=UUID(task_list_id),
                 mime_type="audio/webm",
+                language=language,
                 on_transcript=send_transcript,
                 on_analysis_start=send_analyzing,
             )

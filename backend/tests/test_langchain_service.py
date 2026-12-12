@@ -5,7 +5,7 @@ from __future__ import annotations
 import langchain_openai
 
 from config import Settings
-from services.langchain_service import LangChainService
+from services.langchain_service import LangChainService, language_instruction
 
 
 def _capture_client(monkeypatch) -> dict:
@@ -51,3 +51,9 @@ def test_openai_client_has_no_custom_base_url(monkeypatch) -> None:
     assert captured["model"] == "gpt-4o"
     assert captured["api_key"] == "sk-test"
     assert "base_url" not in captured
+
+
+def test_language_instruction_selects_output_language() -> None:
+    assert "Polish" in language_instruction("pl")
+    assert "English" in language_instruction("en")
+    assert "same language" in language_instruction("de")

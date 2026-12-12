@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterator
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -38,33 +39,38 @@ def _fake_analysis(transcription: str, tasks: list[dict]) -> AnalysisResult:
 
 
 @pytest.fixture()
-def transcribe_calls() -> dict[str, int]:
+def transcribe_calls() -> dict[str, Any]:
     return {"transcribe": 0}
 
 
 @pytest.fixture()
 def client(
-    monkeypatch: pytest.MonkeyPatch, transcribe_calls: dict[str, int]
+    monkeypatch: pytest.MonkeyPatch, transcribe_calls: dict[str, Any]
 ) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         analyzer: TaskAnalyzer = app.state.analyzer
         calls = transcribe_calls
 
         async def fake_transcribe(
-            audio_data: bytes, *, mime_type: str = "audio/webm"
+            audio_data: bytes,
+            *,
+            mime_type: str = "audio/webm",
+            language: str = "pl",
         ) -> TranscriptionResult:
             _ = (audio_data, mime_type)
             calls["transcribe"] += 1
+            calls["language"] = language
             return TranscriptionResult(
                 text="omowilismy architekture mikroserwisow",
-                language="pl",
+                language=language,
                 confidence=0.9,
                 duration=5.0,
             )
 
         async def fake_analyze(
-            transcription: str, tasks: list[dict]
+            transcription: str, tasks: list[dict], *, language: str = "pl"
         ) -> AnalysisResult:
+            calls["analyze_language"] = language
             return _fake_analysis(transcription, tasks)
 
         monkeypatch.setattr(analyzer._whisper, "transcribe_base64", fake_transcribe)
@@ -84,7 +90,7 @@ def _collect_until_complete(ws: WebSocketTestSession) -> list[dict]:
 
 
 def test_pipeline_reuses_one_analyzer_and_completes_task(
-    client: TestClient, transcribe_calls: dict[str, int]
+    client: TestClient, transcribe_calls: dict[str, Any]
 ) -> None:
     created = client.post("/api/tasks", json={"title": "Architektura"})
     assert created.status_code == 201
@@ -93,7 +99,8 @@ def test_pipeline_reuses_one_analyzer_and_completes_task(
     session_id = str(uuid.uuid4())
     with client.websocket_connect("/ws") as ws:
         assert ws.receive_json()["type"] == "status"
-        ws.send_json({"type": "start_listening", "task_list_id": session_id})
+        ws.send_json({"type": "start_listening", "task_list_id": session_id,
+                      "language": "en"})
         assert ws.receive_json()["listening"] is True
 
         # Two chunks in a row: both must go through the same analyzer instance.
@@ -131,6 +138,8 @@ def test_pipeline_reuses_one_analyzer_and_completes_task(
                 assert "analyzing" not in stages
 
     assert transcribe_calls["transcribe"] == 2
+    assert transcribe_calls["language"] == "en"
+    assert transcribe_calls["analyze_language"] == "en"
 
     stored = client.get(f"/api/tasks/{task_id}").json()
     assert stored["status"] == "completed"
