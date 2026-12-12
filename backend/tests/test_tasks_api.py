@@ -20,3 +20,13 @@ def test_completed_at_is_cleared_when_task_is_reopened() -> None:
         reopened = client.patch(f"/api/tasks/{task_id}", json={"status": "pending"})
         assert reopened.status_code == 200
         assert reopened.json()["completed_at"] is None
+
+
+def test_tasks_are_appended_in_order_when_order_is_omitted() -> None:
+    with TestClient(app) as client:
+        for title in ("pierwszy", "drugi", "trzeci"):
+            created = client.post("/api/tasks", json={"title": title})
+            assert created.status_code == 201
+
+        tasks = client.get("/api/tasks").json()["tasks"]
+        assert [task["order"] for task in tasks] == [0, 1, 2]

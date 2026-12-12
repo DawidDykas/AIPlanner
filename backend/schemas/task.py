@@ -45,10 +45,10 @@ class TaskCreate(BaseModel):
         description="Optional detailed description or notes",
         examples=["Podział na services, komunikacja, API Gateway"],
     )
-    order: int = Field(
-        default=0,
+    order: int | None = Field(
+        default=None,
         ge=0,
-        description="Sort order in the task list (0-indexed)",
+        description="Sort order in the task list (0-indexed); appended if omitted",
     )
 
 

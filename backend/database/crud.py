@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from database.connection import get_session
 from database.models import Task
@@ -28,11 +28,17 @@ async def create_task(data: TaskCreate) -> Task:
         raise ValueError("Task title cannot be empty")
 
     async with get_session() as session:
+        order = data.order
+        if order is None:
+            result = await session.execute(select(func.max(Task.order)))
+            max_order = result.scalar()
+            order = (max_order + 1) if max_order is not None else 0
+
         task = Task(
             title=data.title.strip(),
             description=data.description.strip(),
             status=TaskStatus.PENDING.value,
-            order=data.order,
+            order=order,
         )
         session.add(task)
         await session.flush()

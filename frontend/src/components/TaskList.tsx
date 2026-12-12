@@ -61,7 +61,6 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
       const created = await createTask({
         title: newTaskTitle.trim(),
         description: newTaskDescription.trim(),
-        order: tasks.length,
       });
 
       // Add to local state immediately
