@@ -81,13 +81,15 @@ export function ConfigPanel() {
         aria-expanded={open}
         className="flex w-full items-center justify-between border-b border-line pb-2 text-left"
       >
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-2 whitespace-nowrap">
           <Settings size={12} className="text-faint" />
-          <span className="label-micro">{t("config.title")}</span>
+          <span className="label-micro">{t("config.settings")}</span>
         </span>
-        <span className="flex items-center gap-2 font-mono text-[10px] text-faint">
-          {config ? `${config.provider} / ${config.model}` : ""}
-          {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+        <span className="flex min-w-0 items-center gap-2 font-mono text-[10px] text-faint">
+          <span className="truncate">
+            {config ? `${config.provider} / ${config.model}` : ""}
+          </span>
+          {open ? <ChevronUp size={12} className="shrink-0" /> : <ChevronDown size={12} className="shrink-0" />}
         </span>
       </button>
 

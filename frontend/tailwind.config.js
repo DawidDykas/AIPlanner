@@ -41,7 +41,7 @@ export default {
         coral: "#F08A8A",
         paper: "#F4EFFA",
         muted: "#B4A8C4",
-        faint: "#7E718F",
+        faint: "#8F82A1",
         line: "#2E2540",
       },
       fontFamily: {

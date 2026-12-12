@@ -69,6 +69,7 @@ const pl = {
   "dashboard.taskFallback": "Task {id}...",
 
   "config.title": "Konfiguracja LLM",
+  "config.settings": "Ustawienia",
   "config.provider": "Provider",
   "config.model": "Model",
   "config.current": "Aktualny: {provider} / {model}",
@@ -147,6 +148,7 @@ const en: Record<TranslationKey, string> = {
   "dashboard.taskFallback": "Task {id}...",
 
   "config.title": "LLM configuration",
+  "config.settings": "Settings",
   "config.provider": "Provider",
   "config.model": "Model",
   "config.current": "Current: {provider} / {model}",
