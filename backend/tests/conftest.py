@@ -8,8 +8,11 @@ instantiation time.
 from __future__ import annotations
 
 import os
+import sqlite3
 import tempfile
 from pathlib import Path
+
+import pytest
 
 # Isolate tests from any real database / provider configuration.
 _TEST_DB = Path(tempfile.gettempdir()) / "aiplanner_pytest.db"
@@ -19,3 +22,18 @@ os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TEST_DB}"
 # exercise transcription or LLM calls.
 os.environ.setdefault("LLM_PROVIDER", "ollama")
 os.environ.setdefault("WHISPER_PROVIDER", "faster-whisper")
+
+
+@pytest.fixture(autouse=True)
+def _clean_tasks_table() -> None:
+    """Give every test a clean tasks table (tests share one SQLite file)."""
+    if _TEST_DB.exists():
+        connection = sqlite3.connect(_TEST_DB)
+        try:
+            connection.execute("DELETE FROM tasks")
+            connection.commit()
+        except sqlite3.OperationalError:
+            # Table does not exist yet (first run before lifespan).
+            pass
+        finally:
+            connection.close()

@@ -89,9 +89,12 @@ async def update_task(task_id: UUID, data: TaskUpdate) -> Task | None:
 
         update_data = data.model_dump(exclude_unset=True)
 
-        # Auto-set completed_at when status changes to completed
-        if update_data.get("status") == TaskStatus.COMPLETED.value:
+        # Keep completed_at consistent with the status.
+        new_status = update_data.get("status")
+        if new_status == TaskStatus.COMPLETED.value:
             task.completed_at = datetime.now(UTC)
+        elif new_status is not None:
+            task.completed_at = None
 
         for field, value in update_data.items():
             setattr(task, field, value)
