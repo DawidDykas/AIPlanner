@@ -186,31 +186,23 @@ class LLMConfigResponse(BaseModel):
     """Current LLM configuration.
 
     Output:
-        provider: str
-        model: str
-        available_providers: list[str]
+        model: str - active OpenAI chat model
     """
 
-    provider: str
-    model: str
-    available_providers: list[str] = ["openai", "ollama"]
+    model: str = Field(..., description="Active OpenAI chat model")
 
 
 class LLMConfigUpdate(BaseModel):
-    """Update LLM provider settings.
+    """Update the OpenAI chat model.
 
     Input:
-        provider: str  - "openai" or "ollama"
-        model: str     - Model name (optional, uses default if not provided)
+        model: str - OpenAI model name (e.g. "gpt-4o")
     """
 
-    provider: str = Field(
-        ...,
-        description="LLM provider: 'openai' or 'ollama'",
-        examples=["openai"],
-    )
     model: str | None = Field(
         default=None,
-        description="Model name (uses provider default if not specified)",
+        min_length=1,
+        max_length=100,
+        description="OpenAI chat model name",
         examples=["gpt-4o"],
     )

@@ -3,11 +3,9 @@
 # Services:
 #   backend  - FastAPI + LangChain + Whisper (port 8000)
 #   frontend - React + Vite (port 5173)
-#   ollama   - Local LLM server (optional, port 11434)
 
 services:
-  backend:
-    build:
+  backend:    build:
       context: ./backend
       dockerfile: Dockerfile
     container_name: ai-planner-backend
@@ -42,26 +40,3 @@ services:
       backend:
         condition: service_healthy
     restart: unless-stopped
-
-  # Optional: Ollama for local LLM
-  # Uncomment to enable local LLM support
-  #
-  # ollama:
-  #   image: ollama/ollama:latest
-  #   container_name: ai-planner-ollama
-  #   ports:
-  #     - "11434:11434"
-  #   volumes:
-  #     - ollama_data:/root/.ollama
-  #   restart: unless-stopped
-  #   # Uncomment for GPU support:
-  #   # deploy:
-  #   #   resources:
-  #   #     reservations:
-  #   #       devices:
-  #   #         - driver: nvidia
-  #   #           count: 1
-  #   #           capabilities: [gpu]
-
-# volumes:
-#   ollama_data:

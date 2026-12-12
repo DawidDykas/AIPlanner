@@ -15,14 +15,9 @@ aiosqlite==0.20.0
 langchain==0.3.13
 langchain-core==0.3.28
 langchain-openai==0.2.14
-langchain-ollama==0.2.2
 
-# ===== OpenAI (for Whisper + GPT) =====
+# ===== OpenAI (LLM + Whisper) =====
 openai==1.58.1
-
-# ===== Audio Processing =====
-# Local Whisper transcription
-faster-whisper==1.1.0
 
 # ===== Utilities =====
 python-dotenv==1.0.1

@@ -6,7 +6,7 @@ This module implements the full LangChain pipeline:
 3. For each completed task, generates a summary and detailed response
 4. Returns structured results for WebSocket broadcasting
 
-Supports OpenAI and Ollama as LLM providers with runtime switching.
+Supports a single OpenAI chat model with runtime model switching.
 """
 
 from __future__ import annotations
@@ -139,80 +139,41 @@ class LangChainService:
         """
         self._settings = settings or get_settings()
         self._llm = None
-        self._current_provider = None
+        self._model: str | None = None
 
         logger.info(
             "LangChainService initialized",
-            extra={"provider": self._settings.llm_provider},
+            extra={"model": self._settings.openai_model},
         )
 
     def _get_llm(self):
-        """Get or create the LLM instance. Recreates if provider changed."""
-        provider = self._settings.llm_provider
-        if self._llm is not None and self._current_provider == provider:
+        """Get or create the OpenAI chat model, recreating it if the model changed."""
+        model = self._settings.openai_model
+        if self._llm is not None and self._model == model:
             return self._llm
 
-        if provider == "openai":
-            from langchain_openai import ChatOpenAI
+        from langchain_openai import ChatOpenAI
 
-            self._llm = ChatOpenAI(
-                model=self._settings.openai_model,
-                api_key=self._settings.openai_api_key,
-                temperature=0.3,
-                max_tokens=2000,
-            )
-        elif provider == "ollama":
-            from langchain_ollama import ChatOllama
-
-            self._llm = ChatOllama(
-                model=self._settings.ollama_model,
-                base_url=self._settings.ollama_base_url,
-                temperature=0.3,
-            )
-        else:
-            raise ValueError(f"Unknown LLM provider: {provider}")
-
-        self._current_provider = provider
-        logger.info(
-            "LLM provider initialized",
-            extra={"provider": provider, "model": self._get_model_name()},
+        self._llm = ChatOpenAI(
+            model=model,
+            api_key=self._settings.openai_api_key,
+            temperature=0.3,
+            max_tokens=2000,
         )
+        self._model = model
+        logger.info("LLM initialized", extra={"model": model})
         return self._llm
 
-    def _get_model_name(self) -> str:
-        """Get the current model name based on provider."""
-        if self._settings.llm_provider == "openai":
-            return self._settings.openai_model
-        return self._settings.ollama_model
+    def update_model(self, model: str) -> None:
+        """Set the OpenAI chat model and force recreation on the next call."""
+        if not model.strip():
+            raise ValueError("Model name cannot be empty")
 
-    def switch_provider(self, provider: str, model: str | None = None) -> None:
-        """Switch the LLM provider at runtime.
-
-        Args:
-            provider: "openai" or "ollama"
-            model: Optional model name override
-
-        Raises:
-            ValueError: If provider is not supported
-        """
-        if provider not in ("openai", "ollama"):
-            raise ValueError(f"Unsupported provider: {provider}")
-
-        self._settings.llm_provider = provider  # type: ignore
-        if model:
-            if provider == "openai":
-                self._settings.openai_model = model  # type: ignore
-            else:
-                self._settings.ollama_model = model  # type: ignore
-
-        # Force LLM recreation on next call
+        self._settings.openai_model = model  # type: ignore
         self._llm = None
-        self._current_provider = None
+        self._model = None
 
-        logger.info(
-            "LLM provider switched",
-            extra={"provider": provider, "model": model},
-        )
+        logger.info("LLM model updated", extra={"model": model})
 
     async def analyze_transcription(
         self,

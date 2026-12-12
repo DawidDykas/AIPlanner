@@ -69,8 +69,8 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
 
     logger.info("Starting AI Planner backend")
     logger.info(
-        f"LLM Provider: {settings.llm_provider} | "
-        f"Whisper Provider: {settings.whisper_provider}"
+        f"OpenAI model: {settings.openai_model} | "
+        f"Whisper model: {settings.openai_whisper_model}"
     )
 
     # Long-lived services: the Whisper model and LLM client are expensive to
@@ -84,15 +84,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     await init_db()
 
-    # Validate provider configuration and fail fast on a broken setup.
-    for warning in settings.validate_for_provider():
-        logger.warning(f"CONFIG WARNING: {warning}")
+    # Validate configuration and fail fast on a broken setup.
     try:
         settings.validate_or_raise()
     except RuntimeError as exc:
         logger.error(f"CONFIGURATION ERROR: {exc}")
         raise
-    logger.info("Provider configuration validated OK")
+    logger.info("Configuration validated OK")
 
     logger.info("Database initialized")
 
@@ -160,8 +158,8 @@ def create_app() -> FastAPI:
             "status": "healthy",
             "service": "ai-planner",
             "version": "0.1.0",
-            "llm_provider": settings.llm_provider,
-            "whisper_provider": settings.whisper_provider,
+            "model": settings.openai_model,
+            "whisper_model": settings.openai_whisper_model,
         }
 
     return app
