@@ -214,7 +214,7 @@ OPENAI_MODEL=gpt-4o
 
 # OpenCode inference (OpenAI-compatible)
 OPENCODE_API_KEY=oc_sk-...
-OPENCODE_BASE_URL=https://opencode.ai/inference/openai/v1
+OPENCODE_BASE_URL=https://opencode.ai/inference/go/openai/v1
 OPENCODE_MODEL=deepseek-v4.1-flash
 
 # Whisper lokalnie
@@ -222,6 +222,9 @@ WHISPER_PROVIDER=faster-whisper
 FASTER_WHISPER_MODEL=small
 FASTER_WHISPER_DEVICE=cpu
 ```
+
+`OPENCODE_BASE_URL`: subskrypcja **Go** → `/inference/go/openai/v1`; klucz
+rozliczany z **salda** → `/inference/openai/v1` (inny endpoint, ten sam klucz).
 
 Backend **nie wystartuje** (fail-fast), jeśli brakuje klucza dla wybranego
 `LLM_PROVIDER` (albo dla `WHISPER_PROVIDER=openai`).
@@ -236,7 +239,7 @@ Wszystkie zmienne są opcjonalne poza kluczem wymaganym przez wybrany provider.
 | `OPENAI_API_KEY` | — | Wymagane gdy `LLM_PROVIDER=openai` lub `WHISPER_PROVIDER=openai` |
 | `OPENAI_MODEL` | `gpt-4o` | Model OpenAI do analizy tasków |
 | `OPENCODE_API_KEY` | — | Wymagane gdy `LLM_PROVIDER=opencode` (`oc_sk_...`) |
-| `OPENCODE_BASE_URL` | `https://opencode.ai/inference/openai/v1` | Endpoint OpenAI-compatible |
+| `OPENCODE_BASE_URL` | `https://opencode.ai/inference/go/openai/v1` | Endpoint OpenAI-compatible (Go); dla salda użyj `/inference/openai/v1` |
 | `OPENCODE_MODEL` | `deepseek-v4.1-flash` | Model OpenCode |
 | `WHISPER_PROVIDER` | `faster-whisper` | `faster-whisper` (lokalnie) albo `openai` |
 | `FASTER_WHISPER_MODEL` | `small` | `tiny`, `base`, `small`, `medium`, `large-v2` |
