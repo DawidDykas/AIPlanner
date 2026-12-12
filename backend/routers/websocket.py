@@ -21,6 +21,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import weakref
+from collections.abc import Coroutine
 from datetime import UTC, datetime
 from typing import Any
 from uuid import UUID
@@ -43,7 +45,20 @@ class ConnectionManager:
 
     def __init__(self) -> None:
         self._active_connections: dict[WebSocket, dict[str, Any]] = {}
-        self._processing_locks: dict[str, asyncio.Lock] = {}
+        # Locks are dropped automatically once no coroutine references them,
+        # so long-lived sessions cannot leak one lock per task_list_id.
+        self._processing_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = (
+            weakref.WeakValueDictionary()
+        )
+        # Strong references to background tasks keep them from being garbage
+        # collected mid-flight (asyncio only keeps weak refs internally).
+        self._background_tasks: set[asyncio.Task[None]] = set()
+
+    def spawn(self, coroutine: Coroutine[Any, Any, None]) -> None:
+        """Run a coroutine as a tracked background task."""
+        task = asyncio.create_task(coroutine)
+        self._background_tasks.add(task)
+        task.add_done_callback(self._background_tasks.discard)
 
     async def connect(self, websocket: WebSocket) -> None:
         """Accept and register a new WebSocket connection.
@@ -110,9 +125,11 @@ class ConnectionManager:
         Returns:
             asyncio.Lock for this task list
         """
-        if task_list_id not in self._processing_locks:
-            self._processing_locks[task_list_id] = asyncio.Lock()
-        return self._processing_locks[task_list_id]
+        lock = self._processing_locks.get(task_list_id)
+        if lock is None:
+            lock = asyncio.Lock()
+            self._processing_locks[task_list_id] = lock
+        return lock
 
 
 # Global connection manager
@@ -260,7 +277,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     continue
 
                 # Process audio in background to avoid blocking
-                asyncio.create_task(
+                manager.spawn(
                     _process_audio_chunk(
                         websocket=websocket,
                         audio_b64=audio_data,
