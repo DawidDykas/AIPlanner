@@ -89,3 +89,32 @@ class Task(Base):
 
     def __repr__(self) -> str:
         return f"<Task(id={self.id}, title='{self.title}', status='{self.status}')>"
+
+
+class TaskProfile(Base):
+    """Saved snapshot of the task list, used to reset the workspace.
+
+    Columns:
+        id: UUID primary key
+        name: Profile name shown in the UI
+        tasks_json: JSON array of {title, description, order}
+        created_at: Record creation timestamp
+    """
+
+    __tablename__ = "task_profiles"
+
+    id: Mapped[str] = mapped_column(
+        String(36),
+        primary_key=True,
+        default=lambda: str(uuid.uuid4()),
+    )
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    tasks_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    def __repr__(self) -> str:
+        return f"<TaskProfile(id={self.id}, name='{self.name}')>"

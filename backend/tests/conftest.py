@@ -31,6 +31,7 @@ def _clean_tasks_table() -> None:
     if _TEST_DB.exists():
         connection = sqlite3.connect(_TEST_DB)
         try:
+            connection.execute("DELETE FROM task_profiles")
             connection.execute("DELETE FROM tasks")
             connection.commit()
         except sqlite3.OperationalError:

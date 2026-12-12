@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from database.connection import get_session
-from database.models import Task
+from database.models import Task, TaskProfile
 from schemas.task import TaskCreate, TaskStatus, TaskUpdate
 
 
@@ -202,5 +203,108 @@ async def get_active_tasks() -> list[Task]:
             select(Task)
             .where(Task.status.in_([TaskStatus.PENDING.value, TaskStatus.IN_PROGRESS.value]))
             .order_by(Task.order.asc())
+        )
+        return list(result.scalars().all())
+
+
+# ---------------------------------------------------------------------------
+# Task profiles (snapshots used to reset the workspace)
+# ---------------------------------------------------------------------------
+
+
+async def create_profile(name: str) -> TaskProfile:
+    """Snapshot the current task list under a profile name.
+
+    Raises:
+        ValueError: If the name is blank or the task list is empty.
+    """
+    cleaned = name.strip()
+    if not cleaned:
+        raise ValueError("Profile name cannot be empty")
+
+    tasks = await get_all_tasks()
+    if not tasks:
+        raise ValueError("Cannot save an empty task list")
+
+    snapshot = [
+        {
+            "title": task.title,
+            "description": task.description,
+            "order": task.order,
+        }
+        for task in tasks
+    ]
+
+    async with get_session() as session:
+        profile = TaskProfile(
+            name=cleaned,
+            tasks_json=json.dumps(snapshot, ensure_ascii=False),
+        )
+        session.add(profile)
+        await session.flush()
+        await session.refresh(profile)
+        return profile
+
+
+async def get_profiles() -> list[TaskProfile]:
+    """Return saved profiles, newest first."""
+    async with get_session() as session:
+        result = await session.execute(
+            select(TaskProfile).order_by(TaskProfile.created_at.desc())
+        )
+        return list(result.scalars().all())
+
+
+async def get_profile(profile_id: UUID) -> TaskProfile | None:
+    """Return a single profile by id."""
+    async with get_session() as session:
+        result = await session.execute(
+            select(TaskProfile).where(TaskProfile.id == str(profile_id))
+        )
+        return result.scalar_one_or_none()
+
+
+async def delete_profile(profile_id: UUID) -> bool:
+    """Delete a profile. Returns True if it existed."""
+    async with get_session() as session:
+        result = await session.execute(
+            delete(TaskProfile).where(TaskProfile.id == str(profile_id))
+        )
+        return bool(result.rowcount)
+
+
+async def reset_from_profile(profile_id: UUID) -> list[Task] | None:
+    """Replace the task list with a profile snapshot.
+
+    All snapshot tasks are recreated with ``pending`` status, cleared analysis
+    fields and their saved order. Returns None if the profile is missing.
+    """
+    async with get_session() as session:
+        result = await session.execute(
+            select(TaskProfile).where(TaskProfile.id == str(profile_id))
+        )
+        profile = result.scalar_one_or_none()
+        if profile is None:
+            return None
+
+        snapshot = json.loads(profile.tasks_json or "[]")
+        await session.execute(delete(Task))
+
+        for index, item in enumerate(snapshot):
+            title = str(item.get("title", "")).strip()
+            if not title:
+                continue
+            session.add(
+                Task(
+                    title=title,
+                    description=str(item.get("description", "")),
+                    status=TaskStatus.PENDING.value,
+                    order=int(item.get("order", index)),
+                )
+            )
+
+        await session.flush()
+        result = await session.execute(
+            select(Task).order_by(Task.order.asc(), Task.created_at.asc())
         )
         return list(result.scalars().all())
