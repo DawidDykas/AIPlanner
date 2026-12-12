@@ -144,56 +144,61 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
   }, [stats.total, stats.completed, onStatsChange]);
 
   return (
-    <div className="flex flex-col h-full">
+    <div className="flex h-full flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <ListChecks size={20} className="text-primary-400" />
-          <h2 className="text-lg font-semibold text-gray-100">{t("taskList.title")}</h2>
-          <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">
-            {completedCount}/{tasks.length}
-          </span>
+      <div className="mb-4 flex items-end justify-between border-b border-line pb-3">
+        <div>
+          <p className="label-micro">{t("taskList.title")}</p>
+          <p className="mt-1 font-display text-2xl font-semibold leading-none">
+            {completedCount}
+            <span className="ml-1.5 font-mono text-[11px] font-normal text-faint">
+              / {tasks.length}
+            </span>
+          </p>
         </div>
         <button
           onClick={() => setIsAdding(true)}
-          className="text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1 transition-colors"
+          className="flex items-center gap-1 pb-0.5 font-mono text-[10px] uppercase tracking-widest text-primary-300 transition-colors hover:text-primary-200"
         >
-          <Plus size={14} />
+          <Plus size={12} />
           {t("taskList.add")}
         </button>
       </div>
 
-      {/* Progress bar */}
+      {/* Progress */}
       {tasks.length > 0 && (
         <div className="mb-4">
-          <div className="h-1.5 bg-gray-800 rounded-full overflow-hidden">
+          <div className="h-px w-full bg-ink-800">
             <div
-              className="h-full bg-gradient-to-r from-primary-500 to-green-500 transition-all duration-500 ease-out rounded-full"
+              className="h-px bg-primary-500 transition-all duration-300 ease-out"
               style={{ width: `${progress}%` }}
             />
           </div>
-          <p className="text-xs text-gray-500 mt-1">
-            {t("taskList.progress", { percent: Math.round(progress) })}
-          </p>
+          <div className="mt-1.5 flex justify-between font-mono text-[10px] text-faint">
+            <span>{t("taskList.progress", { percent: Math.round(progress) })}</span>
+            <span>
+              {completedCount}/{tasks.length}
+            </span>
+          </div>
         </div>
       )}
 
       {/* Error message */}
       {error && (
-        <div className="mb-3 p-2 rounded-lg bg-red-900/30 border border-red-700/50 text-red-300 text-xs animate-fade-in">
+        <div className="mb-3 animate-fade-in border-l-2 border-coral bg-coral/5 px-2 py-1.5 text-xs text-coral">
           {error}
         </div>
       )}
 
       {/* Add task form */}
       {isAdding && (
-        <div className="mb-4 p-3 rounded-xl bg-gray-800/50 border border-gray-700/50 animate-slide-in">
+        <div className="mb-4 animate-slide-in rounded-lg border border-line bg-ink-900 p-3">
           <input
             type="text"
             value={newTaskTitle}
             onChange={(e) => setNewTaskTitle(e.target.value)}
             placeholder={t("taskList.titlePlaceholder")}
-            className="w-full bg-gray-900/50 border border-gray-600/50 rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-primary-500/50 mb-2"
+            className="mb-2 w-full rounded-md border border-line bg-ink-850 px-3 py-2 text-sm text-paper placeholder-faint focus:border-primary-500 focus:outline-none"
             autoFocus
             onKeyDown={(e) => {
               if (e.key === "Enter") handleAddTask();
@@ -205,23 +210,23 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
             value={newTaskDescription}
             onChange={(e) => setNewTaskDescription(e.target.value)}
             placeholder={t("taskList.descriptionPlaceholder")}
-            className="w-full bg-gray-900/50 border border-gray-600/50 rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-primary-500/50 mb-2"
+            className="mb-2 w-full rounded-md border border-line bg-ink-850 px-3 py-2 text-sm text-paper placeholder-faint focus:border-primary-500 focus:outline-none"
             onKeyDown={(e) => {
               if (e.key === "Enter") handleAddTask();
               if (e.key === "Escape") setIsAdding(false);
             }}
           />
-          <div className="flex gap-2 justify-end">
+          <div className="flex justify-end gap-2">
             <button
               onClick={() => setIsAdding(false)}
-              className="px-3 py-1.5 text-xs text-gray-400 hover:text-gray-200 transition-colors"
+              className="px-2 py-1.5 font-mono text-[10px] uppercase tracking-widest text-faint transition-colors hover:text-paper"
             >
               {t("taskList.cancel")}
             </button>
             <button
               onClick={handleAddTask}
               disabled={!newTaskTitle.trim()}
-              className="px-3 py-1.5 text-xs bg-primary-600 hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-white transition-colors"
+              className="rounded-md bg-primary-500 px-3 py-1.5 text-[11px] font-medium text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {t("taskList.addConfirm")}
             </button>
@@ -229,26 +234,29 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
         </div>
       )}
 
-      {/* Task list */}
-      <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+      {/* Ledger */}
+      <div className="flex-1 overflow-y-auto">
         {isLoading ? (
-          <div className="text-center text-gray-500 text-sm py-8">
+          <div className="py-8 text-center font-mono text-[10px] uppercase tracking-widest text-faint">
             {t("taskList.loading")}
           </div>
         ) : tasks.length === 0 ? (
-          <div className="text-center text-gray-500 text-sm py-8">
-            <ListChecks size={32} className="mx-auto mb-2 opacity-50" />
-            {t("taskList.empty")}
+          <div className="border border-dashed border-line px-4 py-8 text-center">
+            <ListChecks size={22} className="mx-auto mb-2 text-faint" />
+            <p className="text-xs text-faint">{t("taskList.empty")}</p>
           </div>
         ) : (
-          tasks.map((task) => (
-            <TaskItem
-              key={task.id}
-              task={task}
-              onToggle={handleToggleTask}
-              onDelete={handleDeleteTask}
-            />
-          ))
+          <div className="border-t border-line">
+            {tasks.map((task, index) => (
+              <TaskItem
+                key={task.id}
+                task={task}
+                index={index}
+                onToggle={handleToggleTask}
+                onDelete={handleDeleteTask}
+              />
+            ))}
+          </div>
         )}
       </div>
     </div>

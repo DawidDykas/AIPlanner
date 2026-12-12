@@ -1,11 +1,8 @@
 /**
- * TaskItem - renders a single task with status visualization.
+ * TaskItem - one row in the task ledger.
  *
- * Features:
- * - Animated checkmark for completed tasks
- * - Confidence score display
- * - LLM summary on hover/click
- * - Drag handle for reordering
+ * A flat row with a numbering gutter, status dot, violet completion bar and
+ * an expandable analysis block. No card chrome, no glow.
  */
 
 import { clsx } from "clsx";
@@ -14,7 +11,6 @@ import {
   Circle,
   Clock,
   AlertCircle,
-  GripVertical,
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
@@ -24,37 +20,23 @@ import { useLanguage } from "@/lib/language";
 
 interface TaskItemProps {
   task: Task;
+  /** Zero-based position in the ledger (rendered as 01, 02, ...). */
+  index: number;
   onToggle?: (taskId: string) => void;
   onDelete?: (taskId: string) => void;
 }
 
 const STATUS_CONFIG: Record<
   TaskStatus,
-  { icon: typeof CheckCircle2; color: string; bgColor: string }
+  { icon: typeof CheckCircle2; color: string }
 > = {
-  pending: {
-    icon: Circle,
-    color: "text-gray-400",
-    bgColor: "bg-gray-800/50",
-  },
-  in_progress: {
-    icon: Clock,
-    color: "text-yellow-400",
-    bgColor: "bg-yellow-900/20",
-  },
-  completed: {
-    icon: CheckCircle2,
-    color: "text-green-400",
-    bgColor: "bg-green-900/20",
-  },
-  failed: {
-    icon: AlertCircle,
-    color: "text-red-400",
-    bgColor: "bg-red-900/20",
-  },
+  pending: { icon: Circle, color: "text-faint" },
+  in_progress: { icon: Clock, color: "text-amber" },
+  completed: { icon: CheckCircle2, color: "text-primary-300" },
+  failed: { icon: AlertCircle, color: "text-coral" },
 };
 
-export function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
+export function TaskItem({ task, index, onToggle, onDelete }: TaskItemProps) {
   const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const config = STATUS_CONFIG[task.status];
@@ -64,112 +46,81 @@ export function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
   return (
     <div
       className={clsx(
-        "group rounded-xl border transition-all duration-300",
-        config.bgColor,
-        isCompleted
-          ? "border-green-700/50 shadow-lg shadow-green-900/10"
-          : "border-gray-700/50 hover:border-gray-600/50"
+        "group relative border-b border-line transition-colors",
+        isCompleted && "bg-primary-500/[0.035]"
       )}
     >
-      <div className="flex items-center gap-3 p-4">
-        {/* Drag handle */}
-        <div className="cursor-grab text-gray-500 opacity-0 group-hover:opacity-100 transition-opacity">
-          <GripVertical size={16} />
-        </div>
+      {isCompleted && (
+        <span className="absolute inset-y-0 left-0 w-0.5 bg-primary-500" />
+      )}
 
-        {/* Status icon */}
+      <div className="flex items-start gap-3 py-3 pl-4 pr-2">
+        <span className="mt-1 w-5 shrink-0 font-mono text-[10px] tabular-nums text-faint">
+          {String(index + 1).padStart(2, "0")}
+        </span>
+
         <button
           onClick={() => onToggle?.(task.id)}
-          className={clsx(
-            "flex-shrink-0 transition-transform hover:scale-110",
-            isCompleted && "animate-check-bounce"
-          )}
+          className="mt-0.5 shrink-0 transition-transform hover:scale-110"
           aria-label={t("taskItem.toggleTask", { title: task.title })}
         >
-          <Icon
-            size={24}
-            className={clsx(
-              config.color,
-              isCompleted && "drop-shadow-[0_0_8px_rgba(34,197,94,0.5)]"
-            )}
-          />
+          <Icon size={16} className={config.color} />
         </button>
 
-        {/* Title */}
-        <div className="flex-1 min-w-0">
-          <h3
-            className={clsx(
-              "font-medium text-sm",
-              isCompleted
-                ? "text-gray-400 line-through"
-                : "text-gray-100"
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <h3
+              className={clsx(
+                "truncate text-[13px] font-medium",
+                isCompleted ? "text-muted line-through" : "text-paper"
+              )}
+            >
+              {task.title}
+            </h3>
+            {task.confidence !== null && isCompleted && (
+              <span className="shrink-0 font-mono text-[10px] tabular-nums text-faint">
+                {Math.round(task.confidence * 100)}%
+              </span>
             )}
-          >
-            {task.title}
-          </h3>
+          </div>
           {task.description && (
-            <p className="text-xs text-gray-500 mt-0.5 truncate">
+            <p className="mt-0.5 truncate text-[11px] text-faint">
               {task.description}
             </p>
           )}
         </div>
 
-        {/* Confidence badge */}
-        {task.confidence !== null && isCompleted && (
-          <span
-            className={clsx(
-              "text-xs px-2 py-0.5 rounded-full font-medium",
-              task.confidence >= 0.8
-                ? "bg-green-900/50 text-green-300"
-                : task.confidence >= 0.5
-                  ? "bg-yellow-900/50 text-yellow-300"
-                  : "bg-red-900/50 text-red-300"
-            )}
-          >
-            {Math.round(task.confidence * 100)}%
-          </span>
-        )}
-
-        {/* Expand toggle */}
         {isCompleted && task.summary && (
           <button
             onClick={() => setExpanded(!expanded)}
-            className="text-gray-400 hover:text-gray-200 transition-colors"
+            className="mt-0.5 shrink-0 text-faint transition-colors hover:text-paper"
             aria-label={t("taskItem.toggleDetails")}
           >
-            {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </button>
         )}
 
-        {/* Delete button */}
         <button
           onClick={() => onDelete?.(task.id)}
-          className="text-gray-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all text-xs"
+          className="mt-0.5 shrink-0 font-mono text-[10px] uppercase tracking-wider text-faint opacity-0 transition-all hover:text-coral group-hover:opacity-100"
           aria-label={t("taskItem.deleteTask", { title: task.title })}
         >
           {t("taskItem.delete")}
         </button>
       </div>
 
-      {/* Expanded details */}
       {expanded && isCompleted && task.summary && (
-        <div className="px-4 pb-4 pt-0 animate-fade-in">
-          <div className="rounded-lg bg-gray-900/50 p-3 border border-gray-700/30">
-            <h4 className="text-xs font-semibold text-gray-400 mb-1 uppercase tracking-wider">
-              {t("taskItem.summary")}
-            </h4>
-            <p className="text-sm text-gray-200">{task.summary}</p>
-            {task.llm_response && (
-              <div className="mt-3">
-                <h4 className="text-xs font-semibold text-gray-400 mb-1 uppercase tracking-wider">
-                  {t("taskItem.llmResponse")}
-                </h4>
-                <p className="text-xs text-gray-300 whitespace-pre-wrap">
-                  {task.llm_response}
-                </p>
-              </div>
-            )}
-          </div>
+        <div className="animate-fade-in border-t border-line bg-ink-900/60 px-4 py-3">
+          <p className="label-micro">{t("taskItem.summary")}</p>
+          <p className="mt-1 text-xs leading-relaxed text-muted">{task.summary}</p>
+          {task.llm_response && (
+            <div className="mt-3 border-t border-line/70 pt-2">
+              <p className="label-micro">{t("taskItem.llmResponse")}</p>
+              <p className="mt-1 whitespace-pre-wrap text-[11px] leading-relaxed text-faint">
+                {task.llm_response}
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>
