@@ -121,6 +121,24 @@ npm install
 npm run dev
 ```
 
+### Testy
+
+```bash
+# Backend: lint + testy
+cd backend
+pip install -r requirements-dev.txt
+ruff check .
+pytest
+
+# Frontend: type-check/build + testy jednostkowe
+cd frontend
+npm ci
+npm run build
+npm test
+```
+
+CI (`.github/workflows/ci.yml`) uruchamia oba zestawy oraz buduje obrazy Dockera.
+
 ## API
 
 ### REST Endpoints
@@ -194,6 +212,11 @@ OLLAMA_BASE_URL=http://localhost:11434
 OLLAMA_MODEL=llama3.1
 ```
 
+Jeśli którykolwiek provider korzysta z OpenAI, a `OPENAI_API_KEY` jest pusty,
+backend **nie wystartuje** (fail-fast z czytelnym komunikatem) zamiast psuć się
+przy pierwszym chunku audio. Ustaw klucz albo przełącz się na
+`LLM_PROVIDER=ollama` + `WHISPER_PROVIDER=faster-whisper`.
+
 ## Struktura projektu
 
 ```
@@ -254,3 +277,8 @@ AIPlanner/
 └── data/
     └── .gitkeep
 ```
+
+Elementy dodane w ramach porządków: `backend/tests/` (pytest), `backend/ruff.toml`,
+`backend/requirements-dev.txt`, `frontend/src/lib/` (logika z testami vitest),
+`.github/workflows/ci.yml` (lint/test/build/Docker) oraz `.dockerignore` dla obu
+obrazów.
