@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from enum import Enum
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -47,7 +48,7 @@ class WSAudioChunk(BaseModel):
         timestamp: float      - Audio timestamp in seconds
     """
 
-    type: str = Field(default="audio_chunk", Literal=True)
+    type: Literal["audio_chunk"] = "audio_chunk"
     data: str = Field(..., description="Base64-encoded audio chunk")
     task_list_id: UUID = Field(..., description="Associated task list ID")
     timestamp: float = Field(..., ge=0, description="Audio timestamp in seconds")
@@ -61,7 +62,7 @@ class WSStartListening(BaseModel):
         task_list_id: UUID    - Task list to analyze against
     """
 
-    type: str = Field(default="start_listening", Literal=True)
+    type: Literal["start_listening"] = "start_listening"
     task_list_id: UUID
 
 
@@ -72,7 +73,7 @@ class WSStopListening(BaseModel):
         type: "stop_listening"
     """
 
-    type: str = Field(default="stop_listening", Literal=True)
+    type: Literal["stop_listening"] = "stop_listening"
 
 
 class WSPing(BaseModel):
@@ -82,7 +83,7 @@ class WSPing(BaseModel):
         type: "ping"
     """
 
-    type: str = Field(default="ping", Literal=True)
+    type: Literal["ping"] = "ping"
 
 
 # ---------------------------------------------------------------------------

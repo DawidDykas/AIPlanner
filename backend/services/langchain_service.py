@@ -16,7 +16,6 @@ import logging
 from dataclasses import dataclass
 from typing import Any
 
-from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
 from config import Settings, get_settings
@@ -141,7 +140,6 @@ class LangChainService:
         self._settings = settings or get_settings()
         self._llm = None
         self._current_provider = None
-        self._parser = JsonOutputParser()
 
         logger.info(
             "LangChainService initialized",

@@ -13,6 +13,7 @@ import asyncio
 import base64
 import io
 import logging
+import math
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -196,8 +197,6 @@ class WhisperService:
             # Calculate average confidence from segments
             confidence = 0.9  # Default for OpenAI (not always provided)
             if segments and hasattr(result.segments[0], "avg_logprob"):
-                import math
-
                 logprobs = [
                     getattr(seg, "avg_logprob", -1.0) for seg in result.segments
                 ]
@@ -268,23 +267,27 @@ class WhisperService:
 
                 all_segments = []
                 full_text_parts = []
+                logprobs: list[float] = []
                 for segment in segments_iter:
                     all_segments.append(
                         (segment.start, segment.end, segment.text)
                     )
                     full_text_parts.append(segment.text.strip())
+                    avg_logprob = getattr(segment, "avg_logprob", None)
+                    if isinstance(avg_logprob, int | float):
+                        logprobs.append(float(avg_logprob))
 
                 full_text = " ".join(full_text_parts)
                 language = info.language
                 duration = info.duration
 
-                # Calculate average confidence from segment probabilities
-                avg_confidence = 0.85  # Default
-                if all_segments:
-                    # faster-whisper doesn't always expose avg_logprob
-                    avg_confidence = 0.85
+                # Derive confidence from the mean segment log-probability.
+                confidence = 0.85
+                if logprobs:
+                    mean_logprob = sum(logprobs) / len(logprobs)
+                    confidence = min(1.0, max(0.0, math.exp(mean_logprob)))
 
-                return full_text, language, avg_confidence, duration, all_segments
+                return full_text, language, confidence, duration, all_segments
 
             finally:
                 Path(tmp_path).unlink(missing_ok=True)
