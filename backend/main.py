@@ -162,12 +162,14 @@ def create_app() -> FastAPI:
     @app.get("/health", tags=["health"])
     async def health_check() -> dict[str, str]:
         """Detailed health check."""
+        analyzer = getattr(app.state, "analyzer", None)
+        langchain = analyzer.langchain if analyzer is not None else None
         return {
             "status": "healthy",
             "service": "ai-planner",
             "version": "0.1.0",
-            "llm_provider": settings.llm_provider,
-            "model": settings.llm_model,
+            "llm_provider": langchain.provider if langchain else settings.llm_provider,
+            "model": langchain.model if langchain else settings.llm_model,
             "whisper_provider": settings.whisper_provider,
             "whisper_model": (
                 settings.faster_whisper_model

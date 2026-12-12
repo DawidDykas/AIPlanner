@@ -6,7 +6,8 @@ This module implements the full LangChain pipeline:
 3. For each completed task, generates a summary and detailed response
 4. Returns structured results for WebSocket broadcasting
 
-Supports a single OpenAI chat model with runtime model switching.
+Supports OpenAI and OpenCode inference with runtime provider/model switching.
+The active provider and model live on the service; Settings stay immutable.
 """
 
 from __future__ import annotations
@@ -14,7 +15,8 @@ from __future__ import annotations
 import json
 import logging
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
+from uuid import uuid4
 
 from langchain_core.prompts import ChatPromptTemplate
 
@@ -138,21 +140,32 @@ class LangChainService:
             settings: Application settings (uses global config if None)
         """
         self._settings = settings or get_settings()
+        self._provider: Literal["openai", "opencode"] = self._settings.llm_provider
+        self._model: str = self._settings.llm_model
+        # Stable per-process conversation id for OpenCode Go request routing.
+        self._session_id = str(uuid4())
         self._llm = None
         self._cache_key: tuple[str, str, str] | None = None
 
         logger.info(
             "LangChainService initialized",
-            extra={
-                "provider": self._settings.llm_provider,
-                "model": self._settings.llm_model,
-            },
+            extra={"provider": self._provider, "model": self._model},
         )
+
+    @property
+    def provider(self) -> Literal["openai", "opencode"]:
+        """Active LLM provider."""
+        return self._provider
+
+    @property
+    def model(self) -> str:
+        """Active chat model."""
+        return self._model
 
     def _get_llm(self):
         """Get or create the chat model for the active provider."""
-        provider = self._settings.llm_provider
-        model = self._settings.llm_model
+        provider = self._provider
+        model = self._model
         cache_key = (provider, model, self._settings.opencode_base_url)
         if self._llm is not None and self._cache_key == cache_key:
             return self._llm
@@ -166,6 +179,10 @@ class LangChainService:
                 base_url=self._settings.opencode_base_url,
                 temperature=0.3,
                 max_tokens=2000,
+                default_headers={
+                    "x-opencode-session": self._session_id,
+                    "User-Agent": "aiplanner/0.1",
+                },
             )
         else:
             self._llm = ChatOpenAI(
@@ -184,20 +201,16 @@ class LangChainService:
         if not model.strip():
             raise ValueError("Model name cannot be empty")
 
-        if self._settings.llm_provider == "opencode":
-            self._settings.opencode_model = model  # type: ignore
-        else:
-            self._settings.openai_model = model  # type: ignore
-
+        self._model = model
         self._llm = None
         self._cache_key = None
         logger.info(
             "LLM model updated",
-            extra={"provider": self._settings.llm_provider, "model": model},
+            extra={"provider": self._provider, "model": model},
         )
 
     def switch_provider(self, provider: str) -> None:
-        """Switch the LLM provider at runtime.
+        """Switch the LLM provider and reset to that provider's default model.
 
         Raises:
             ValueError: If the provider is not supported.
@@ -205,10 +218,18 @@ class LangChainService:
         if provider not in ("openai", "opencode"):
             raise ValueError(f"Unsupported LLM provider: {provider}")
 
-        self._settings.llm_provider = provider  # type: ignore
+        self._provider = "opencode" if provider == "opencode" else "openai"
+        self._model = (
+            self._settings.opencode_model
+            if self._provider == "opencode"
+            else self._settings.openai_model
+        )
         self._llm = None
         self._cache_key = None
-        logger.info("LLM provider switched", extra={"provider": provider})
+        logger.info(
+            "LLM provider switched",
+            extra={"provider": self._provider, "model": self._model},
+        )
 
     async def analyze_transcription(
         self,

@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from config import Settings
+
+
+def test_settings_are_immutable() -> None:
+    mutable: Any = Settings()
+    with pytest.raises(ValidationError):
+        mutable.openai_model = "changed"
 
 
 def test_data_dir_is_derived_from_sqlite_url() -> None:

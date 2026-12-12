@@ -47,8 +47,11 @@ class Settings(BaseSettings):
         description="OpenCode API key (oc_sk_...), required when llm_provider=opencode",
     )
     opencode_base_url: str = Field(
-        default="https://opencode.ai/inference/openai/v1",
-        description="OpenCode OpenAI-compatible base URL",
+        default="https://opencode.ai/inference/go/openai/v1",
+        description=(
+            "OpenCode OpenAI-compatible base URL. Go subscription: "
+            "/inference/go/openai/v1; workspace balance: /inference/openai/v1"
+        ),
     )
     opencode_model: str = Field(
         default="deepseek-v4.1-flash",
@@ -133,6 +136,7 @@ class Settings(BaseSettings):
         "env_file_encoding": "utf-8",
         "case_sensitive": False,
         "extra": "ignore",
+        "frozen": True,
     }
 
 

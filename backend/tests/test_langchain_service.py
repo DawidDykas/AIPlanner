@@ -33,6 +33,9 @@ def test_opencode_client_uses_base_url_and_key(monkeypatch) -> None:
     assert captured["model"] == "deepseek-v4.1-flash"
     assert captured["api_key"] == "oc_sk_test"
     assert captured["base_url"] == "https://opencode.ai/inference/openai/v1"
+    headers = captured["default_headers"]
+    assert headers["x-opencode-session"]
+    assert headers["User-Agent"] == "aiplanner/0.1"
 
 
 def test_openai_client_has_no_custom_base_url(monkeypatch) -> None:

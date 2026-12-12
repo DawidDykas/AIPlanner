@@ -3,6 +3,9 @@
 Endpoints:
     GET   /api/config/llm - Get the active LLM provider and model
     PATCH /api/config/llm - Switch provider and/or model at runtime
+
+The active provider/model live on ``LangChainService``; ``Settings`` is an
+immutable startup configuration.
 """
 
 from __future__ import annotations
@@ -11,8 +14,20 @@ from fastapi import APIRouter, HTTPException, Request, status
 
 from config import Settings, get_settings
 from schemas.task import LLMConfigResponse, LLMConfigUpdate
+from services.langchain_service import LangChainService
 
 router = APIRouter(prefix="/api/config", tags=["config"])
+
+
+def _service(request: Request) -> LangChainService:
+    """Return the long-lived analyzer's LangChain service."""
+    analyzer = getattr(request.app.state, "analyzer", None)
+    if analyzer is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Analyzer is not initialized.",
+        )
+    return analyzer.langchain
 
 
 def _require_key(settings: Settings, provider: str) -> None:
@@ -29,8 +44,8 @@ def _require_key(settings: Settings, provider: str) -> None:
         )
 
 
-def _response(settings: Settings) -> LLMConfigResponse:
-    return LLMConfigResponse(provider=settings.llm_provider, model=settings.llm_model)
+def _response(service: LangChainService) -> LLMConfigResponse:
+    return LLMConfigResponse(provider=service.provider, model=service.model)
 
 
 @router.get(
@@ -39,9 +54,9 @@ def _response(settings: Settings) -> LLMConfigResponse:
     summary="Get LLM configuration",
     description="Returns the active LLM provider and model.",
 )
-async def get_llm_config() -> LLMConfigResponse:
-    """Return the currently configured LLM provider and model."""
-    return _response(get_settings())
+async def get_llm_config(request: Request) -> LLMConfigResponse:
+    """Return the currently active LLM provider and model."""
+    return _response(_service(request))
 
 
 @router.patch(
@@ -64,21 +79,13 @@ async def update_llm_config(data: LLMConfigUpdate, request: Request) -> LLMConfi
         400: Missing API key for the requested provider
     """
     settings = get_settings()
-    analyzer = getattr(request.app.state, "analyzer", None)
+    service = _service(request)
 
-    if data.provider is not None:
+    if data.provider is not None and data.provider != service.provider:
         _require_key(settings, data.provider)
-        if analyzer is not None:
-            analyzer.langchain.switch_provider(data.provider)
-        else:
-            settings.llm_provider = data.provider  # type: ignore
+        service.switch_provider(data.provider)
 
     if data.model is not None:
-        if analyzer is not None:
-            analyzer.langchain.update_model(data.model)
-        elif settings.llm_provider == "opencode":
-            settings.opencode_model = data.model  # type: ignore
-        else:
-            settings.openai_model = data.model  # type: ignore
+        service.update_model(data.model)
 
-    return _response(settings)
+    return _response(service)

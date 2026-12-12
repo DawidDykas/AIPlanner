@@ -11,6 +11,7 @@ from collections.abc import Iterator
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.testclient import WebSocketTestSession
 
 from main import app
 from services.langchain_service import AnalysisResult, TaskAnalysisResult
@@ -37,10 +38,17 @@ def _fake_analysis(transcription: str, tasks: list[dict]) -> AnalysisResult:
 
 
 @pytest.fixture()
-def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+def transcribe_calls() -> dict[str, int]:
+    return {"transcribe": 0}
+
+
+@pytest.fixture()
+def client(
+    monkeypatch: pytest.MonkeyPatch, transcribe_calls: dict[str, int]
+) -> Iterator[TestClient]:
     with TestClient(app) as test_client:
         analyzer: TaskAnalyzer = app.state.analyzer
-        calls = {"transcribe": 0}
+        calls = transcribe_calls
 
         async def fake_transcribe(
             audio_data: bytes, *, mime_type: str = "audio/webm"
@@ -63,11 +71,10 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
         monkeypatch.setattr(
             analyzer._langchain, "analyze_transcription", fake_analyze
         )
-        monkeypatch.setattr(test_client, "_transcribe_calls", calls, raising=False)
         yield test_client
 
 
-def _collect_until_complete(ws) -> list[dict]:  # type: ignore[no-untyped-def]
+def _collect_until_complete(ws: WebSocketTestSession) -> list[dict]:
     messages: list[dict] = []
     while True:
         message = ws.receive_json()
@@ -76,7 +83,9 @@ def _collect_until_complete(ws) -> list[dict]:  # type: ignore[no-untyped-def]
             return messages
 
 
-def test_pipeline_reuses_one_analyzer_and_completes_task(client: TestClient) -> None:
+def test_pipeline_reuses_one_analyzer_and_completes_task(
+    client: TestClient, transcribe_calls: dict[str, int]
+) -> None:
     created = client.post("/api/tasks", json={"title": "Architektura"})
     assert created.status_code == 201
     task_id = created.json()["id"]
@@ -121,8 +130,7 @@ def test_pipeline_reuses_one_analyzer_and_completes_task(client: TestClient) -> 
                 assert updates == []
                 assert "analyzing" not in stages
 
-    calls = client._transcribe_calls  # type: ignore[attr-defined]
-    assert calls["transcribe"] == 2
+    assert transcribe_calls["transcribe"] == 2
 
     stored = client.get(f"/api/tasks/{task_id}").json()
     assert stored["status"] == "completed"
