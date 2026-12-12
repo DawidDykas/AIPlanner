@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from config import Settings
 
 
@@ -36,3 +38,21 @@ def test_env_file_is_absolute_and_points_at_repo_root() -> None:
     env_file = Path(Settings.model_config["env_file"])
     assert env_file.is_absolute()
     assert env_file.name == ".env"
+
+
+def test_validate_or_raise_rejects_missing_key_for_openai_provider() -> None:
+    settings = Settings(
+        llm_provider="ollama",
+        whisper_provider="openai",
+        openai_api_key="",
+    )
+    with pytest.raises(RuntimeError):
+        settings.validate_or_raise()
+
+
+def test_validate_or_raise_accepts_local_providers() -> None:
+    Settings(
+        llm_provider="ollama",
+        whisper_provider="faster-whisper",
+        openai_api_key="",
+    ).validate_or_raise()

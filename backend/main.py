@@ -84,24 +84,15 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     await init_db()
 
-    # Validate provider configuration
-    settings_check = get_settings()
-    config_warnings = settings_check.validate_for_provider()
-    if config_warnings:
-        for warning in config_warnings:
-            logger.warning(f"CONFIG WARNING: {warning}")
-        both_openai = (
-            settings_check.llm_provider == "openai"
-            and settings_check.whisper_provider == "openai"
-        )
-        if both_openai and not settings_check.openai_api_key:
-            logger.error(
-                "CRITICAL: No OPENAI_API_KEY set and both providers require it. "
-                "Set OPENAI_API_KEY in .env or switch to Ollama + faster-whisper. "
-                "Server will start but audio analysis will fail."
-            )
-    else:
-        logger.info("Provider configuration validated OK")
+    # Validate provider configuration and fail fast on a broken setup.
+    for warning in settings.validate_for_provider():
+        logger.warning(f"CONFIG WARNING: {warning}")
+    try:
+        settings.validate_or_raise()
+    except RuntimeError as exc:
+        logger.error(f"CONFIGURATION ERROR: {exc}")
+        raise
+    logger.info("Provider configuration validated OK")
 
     logger.info("Database initialized")
 

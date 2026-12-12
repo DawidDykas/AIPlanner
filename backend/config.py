@@ -121,6 +121,19 @@ class Settings(BaseSettings):
             )
         return warnings
 
+    def validate_or_raise(self) -> None:
+        """Raise if the selected providers cannot work with current settings.
+
+        Raises:
+            RuntimeError: If an OpenAI-backed provider is selected without a key.
+        """
+        if self.requires_openai and not self.openai_api_key:
+            raise RuntimeError(
+                "OPENAI_API_KEY is required because an OpenAI-backed provider is "
+                "selected. Set OPENAI_API_KEY in .env, or use Ollama + "
+                "faster-whisper."
+            )
+
     @property
     def cors_origin_list(self) -> list[str]:
         """Parse comma-separated CORS origins into a list."""
