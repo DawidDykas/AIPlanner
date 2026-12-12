@@ -1,16 +1,11 @@
 /**
- * TranscriptView - displays real-time transcription from Whisper.
+ * TranscriptView - terminal-style live transcript.
  *
- * Features:
- * - Live transcript scrolling
- * - Confidence indicator
- * - Language badge
- * - Auto-scroll with manual override
+ * Timestamps sit in a mono gutter; text is plain, not chat bubbles.
  */
 
 import { useEffect, useRef, useState } from "react";
-import { MessageSquare, Globe, ArrowDown } from "lucide-react";
-import { clsx } from "clsx";
+import { MessageSquare, ArrowDown } from "lucide-react";
 import { useLanguage } from "@/lib/language";
 import { progressKey } from "@/lib/i18n";
 import type { WSTranscript, WSAnalysisProgress } from "@/types";
@@ -81,78 +76,65 @@ export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
   })();
 
   return (
-    <div className="rounded-xl bg-gray-800/50 border border-gray-700/50 p-4 flex flex-col h-full">
+    <section className="flex h-full flex-col">
       {/* Header */}
-      <div className="flex items-center justify-between mb-3">
-        <div className="flex items-center gap-2">
-          <MessageSquare size={16} className="text-primary-400" />
-          <h3 className="text-sm font-medium text-gray-300">{t("transcript.title")}</h3>
+      <div className="mb-3 flex items-center justify-between border-b border-line pb-2">
+        <div className="flex items-baseline gap-2">
+          <p className="label-micro">{t("transcript.title")}</p>
           {entries.length > 0 && (
-            <span className="text-xs text-gray-500 bg-gray-700 px-1.5 py-0.5 rounded">
+            <span className="font-mono text-[10px] tabular-nums text-faint">
               {entries.length}
             </span>
           )}
         </div>
 
-        {/* Analysis progress */}
         {progress && progress.stage !== "complete" && (
           <div className="flex items-center gap-2">
-            <div className="w-16 h-1 bg-gray-700 rounded-full overflow-hidden">
+            <div className="h-px w-16 bg-ink-800">
               <div
-                className="h-full bg-primary-500 transition-all duration-300 rounded-full"
+                className="h-px bg-primary-500 transition-all duration-300"
                 style={{ width: `${progress.progress * 100}%` }}
               />
             </div>
-            <span className="text-xs text-gray-500">{progressLabel}</span>
+            <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
+              {progressLabel}
+            </span>
           </div>
         )}
       </div>
 
-      {/* Transcript entries */}
+      {/* Entries */}
       <div
         ref={scrollRef}
         onScroll={handleScroll}
-        className="flex-1 overflow-y-auto space-y-2 min-h-[200px] max-h-[400px] pr-1"
+        className="max-h-[360px] min-h-[180px] flex-1 overflow-y-auto pr-1"
       >
         {entries.length === 0 ? (
-          <div className="text-center text-gray-500 text-sm py-8">
-            <MessageSquare size={24} className="mx-auto mb-2 opacity-50" />
-            <p>{t("transcript.empty")}</p>
+          <div className="border border-dashed border-line px-4 py-8 text-center">
+            <MessageSquare size={20} className="mx-auto mb-2 text-faint" />
+            <p className="text-xs text-faint">{t("transcript.empty")}</p>
           </div>
         ) : (
           entries.map((entry) => (
-            <div
+            <article
               key={entry.id}
-              className="animate-slide-in rounded-lg bg-gray-900/30 p-3 border border-gray-700/20"
+              className="animate-fade-in border-b border-line py-2.5 last:border-b-0"
             >
-              <div className="flex items-center gap-2 mb-1">
-                <span className="text-xs text-gray-500 font-mono">
-                  {formatTimestamp(entry.timestamp)}
-                </span>
-                <Globe size={10} className="text-gray-600" />
-                <span className="text-xs text-gray-600 uppercase">
-                  {entry.language}
-                </span>
-                <span
-                  className={clsx(
-                    "text-xs px-1.5 py-0.5 rounded",
-                    entry.confidence >= 0.8
-                      ? "bg-green-900/30 text-green-400"
-                      : entry.confidence >= 0.5
-                        ? "bg-yellow-900/30 text-yellow-400"
-                        : "bg-red-900/30 text-red-400"
-                  )}
-                >
-                  {Math.round(entry.confidence * 100)}%
-                </span>
+              <div className="flex items-baseline gap-2 font-mono text-[10px] tabular-nums text-faint">
+                <span className="w-10">{formatTimestamp(entry.timestamp)}</span>
+                <span className="uppercase">{entry.language}</span>
+                <span>·</span>
+                <span>{Math.round(entry.confidence * 100)}%</span>
               </div>
-              <p className="text-sm text-gray-200">{entry.text}</p>
-            </div>
+              <p className="mt-1 text-[13px] leading-relaxed text-paper">
+                {entry.text}
+              </p>
+            </article>
           ))
         )}
       </div>
 
-      {/* Scroll to bottom button */}
+      {/* Scroll to bottom */}
       {!autoScroll && entries.length > 0 && (
         <button
           onClick={() => {
@@ -161,12 +143,12 @@ export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
               scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
             }
           }}
-          className="mt-2 self-center text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1 transition-colors"
+          className="mt-2 flex items-center gap-1 self-center font-mono text-[10px] uppercase tracking-widest text-primary-300 transition-colors hover:text-primary-200"
         >
-          <ArrowDown size={12} />
+          <ArrowDown size={11} />
           {t("transcript.scrollDown")}
         </button>
       )}
-    </div>
+    </section>
   );
 }
