@@ -25,8 +25,8 @@ i w czasie rzeczywistym aktualizuje status zadań na froncie.
 │  └─────┬─────┘  └──────┬──────┘  └───────┬────────┘  │
 │        │               │                  │           │
 │  ┌─────┴─────┐  ┌──────┴──────┐  ┌───────┴────────┐  │
-│  │  SQLite   │  │   Whisper   │  │ LLM Provider   │  │
-│  │  (aiosqlite)│ │ Transcriber │  │ OpenAI/Ollama  │  │
+│  │  SQLite   │  │   Whisper   │  │  OpenAI (LLM)  │  │
+│  │  (aiosqlite)│ │ Transcriber │  │   Chat API     │  │
 │  └───────────┘  └─────────────┘  └────────────────┘  │
 └──────────────────────────────────────────────────────┘
 ```
@@ -39,7 +39,7 @@ i w czasie rzeczywistym aktualizuje status zadań na froncie.
 | Backend       | FastAPI + Python 3.11+               |
 | ORM           | SQLAlchemy 2.0 (async)               |
 | LLM Framework | LangChain 0.3+                       |
-| Transkrypcja  | OpenAI Whisper API / faster-whisper  |
+| Transkrypcja  | OpenAI Whisper API                   |
 | Baza danych   | SQLite (aiosqlite)                   |
 | Real-time     | WebSocket (fastapi)                  |
 | Deployment    | Docker + docker-compose              |
@@ -60,13 +60,13 @@ i w czasie rzeczywistym aktualizuje status zadań na froncie.
 
 ### Wymagania
 - Docker + Docker Compose
-- Klucz API OpenAI (lub lokalny Ollama)
+- Klucz API OpenAI (LLM + Whisper)
 
 ### Konfiguracja
 
 ```bash
 cp .env.example .env
-# Edytuj .env - ustaw klucz OpenAI lub zmień na Ollama
+# Edytuj .env - ustaw OPENAI_API_KEY
 ```
 
 ### Uruchomienie
@@ -77,31 +77,6 @@ docker compose up --build
 
 Frontend: http://localhost:5173
 Backend API: http://localhost:8000/docs (Swagger)
-
-### Uruchomienie tylko na Ollamie (bez OpenAI API key)
-
-```bash
-# 1. Konfiguracja
-cp .env.example .env
-```
-
-Edytuj `.env`:
-```env
-LLM_PROVIDER=ollama
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=llama3.1
-WHISPER_PROVIDER=faster-whisper
-FASTER_WHISPER_MODEL=medium
-```
-
-```bash
-# 2. Uruchom Ollama (osobno lub odkomentuj w docker-compose.yml)
-docker run -d --name ollama -p 11434:11434 ollama/ollama
-docker exec -it ollama ollama pull llama3.1
-
-# 3. Uruchom aplikacje
-docker compose up --build
-```
 
 ### Development (bez Docker)
 
@@ -199,24 +174,16 @@ CI (`.github/workflows/ci.yml`) uruchamia oba zestawy oraz buduje obrazy Dockera
 
 ## Konfiguracja LLM
 
-W `.env` lub przez API `/api/config/llm`:
+W `.env` lub przez API `/api/config/llm` (zmiana modelu w runtime):
 
 ```env
-# OpenAI
-LLM_PROVIDER=openai
 OPENAI_API_KEY=sk-...
 OPENAI_MODEL=gpt-4o
-
-# Ollama (lokalny)
-LLM_PROVIDER=ollama
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=llama3.1
+OPENAI_WHISPER_MODEL=whisper-1
 ```
 
-Jeśli którykolwiek provider korzysta z OpenAI, a `OPENAI_API_KEY` jest pusty,
-backend **nie wystartuje** (fail-fast z czytelnym komunikatem) zamiast psuć się
-przy pierwszym chunku audio. Ustaw klucz albo przełącz się na
-`LLM_PROVIDER=ollama` + `WHISPER_PROVIDER=faster-whisper`.
+Jeśli `OPENAI_API_KEY` jest pusty, backend **nie wystartuje** (fail-fast z
+czytelnym komunikatem) zamiast psuć się przy pierwszym chunku audio.
 
 ## Struktura projektu
 
