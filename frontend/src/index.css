@@ -3,17 +3,82 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    color-scheme: dark;
+
+    --ink-950: 14 10 20;
+    --ink-900: 20 16 28;
+    --ink-850: 25 19 34;
+    --ink-800: 31 24 41;
+    --ink-700: 42 33 54;
+    --ink-600: 58 47 74;
+    --line: 46 37 64;
+
+    --paper: 244 239 250;
+    --muted: 180 168 196;
+    --faint: 143 130 161;
+
+    --primary-50: 243 238 255;
+    --primary-100: 230 221 255;
+    --primary-200: 205 186 255;
+    --primary-300: 201 184 255;
+    --primary-400: 169 139 255;
+    --primary-500: 122 90 248;
+    --primary-600: 106 74 232;
+    --primary-700: 86 54 201;
+    --primary-800: 59 42 99;
+    --primary-900: 42 29 74;
+    --primary-950: 26 18 48;
+
+    --acid: 216 242 107;
+    --amber: 233 184 114;
+    --coral: 240 138 138;
+  }
+
+  [data-theme="light"] {
+    color-scheme: light;
+
+    --ink-950: 247 243 251;
+    --ink-900: 255 255 255;
+    --ink-850: 243 237 250;
+    --ink-800: 237 229 247;
+    --ink-700: 226 216 238;
+    --ink-600: 207 193 226;
+    --line: 226 216 238;
+
+    --paper: 26 18 38;
+    --muted: 94 81 112;
+    --faint: 111 97 130;
+
+    --primary-50: 243 238 255;
+    --primary-100: 230 221 255;
+    --primary-200: 42 29 74;
+    --primary-300: 86 54 201;
+    --primary-400: 106 74 232;
+    --primary-500: 106 74 232;
+    --primary-600: 86 54 201;
+    --primary-700: 73 45 175;
+    --primary-800: 59 42 99;
+    --primary-900: 42 29 74;
+    --primary-950: 26 18 48;
+
+    --acid: 90 122 0;
+    --amber: 154 106 0;
+    --coral: 182 66 66;
+  }
+
   * {
     @apply border-line;
   }
 
   html {
-    color-scheme: dark;
+    background-color: rgb(var(--ink-950));
   }
 
   body {
     @apply bg-ink-950 text-paper antialiased;
     font-feature-settings: "ss01" on, "cv02" on;
+    transition: background-color 160ms ease-out, color 160ms ease-out;
   }
 
   ::selection {

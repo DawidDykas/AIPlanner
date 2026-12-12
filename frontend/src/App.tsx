@@ -6,11 +6,13 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Moon, Sun } from "lucide-react";
 import { clsx } from "clsx";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { createId } from "@/lib/id";
 import { buildStartListening } from "@/lib/wsMessages";
 import { useLanguage } from "@/lib/language";
+import { useTheme } from "@/lib/theme";
 import { buildWebSocketUrl } from "@/lib/wsUrl";
 import { TaskList } from "@/components/TaskList";
 import { AudioRecorder } from "@/components/AudioRecorder";
@@ -27,6 +29,7 @@ import type {
 
 export function App() {
   const { language, setLanguage, t } = useLanguage();
+  const { theme, toggleTheme } = useTheme();
   // Stable per-tab session identifier. The backend validates this as a UUID.
   const [taskListId] = useState<string>(() => createId());
   // Same-origin WS URL, routed through the Vite/proxy to the backend.
@@ -123,12 +126,24 @@ export function App() {
               <h1 className="font-display text-[15px] font-semibold tracking-tight text-paper">
                 AI Planner
               </h1>
-              <span className="label-micro">LangChain · 0.1</span>
+              <span className="label-micro hidden whitespace-nowrap sm:block">
+                LangChain · 0.1
+              </span>
             </div>
           </div>
 
-          {/* Language + connection */}
+          {/* Theme, language, connection */}
           <div className="flex items-center gap-3">
+            <button
+              onClick={toggleTheme}
+              aria-label={
+                theme === "dark" ? t("app.themeLight") : t("app.themeDark")
+              }
+              title={theme === "dark" ? t("app.themeLight") : t("app.themeDark")}
+              className="grid h-7 w-7 place-items-center rounded-md border border-line text-muted transition-colors hover:border-primary-500/50 hover:text-paper"
+            >
+              {theme === "dark" ? <Sun size={13} /> : <Moon size={13} />}
+            </button>
             <div
               className="flex items-center rounded-md border border-line bg-ink-900 p-0.5"
               aria-label={t("app.language")}

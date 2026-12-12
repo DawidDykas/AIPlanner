@@ -9,6 +9,8 @@ const pl = {
   "app.connected": "Polaczono",
   "app.disconnected": "Rozlaczono",
   "app.language": "Jezyk",
+  "app.themeDark": "Wlacz ciemny motyw",
+  "app.themeLight": "Wlacz jasny motyw",
 
   "taskList.title": "Taski",
   "taskList.add": "Dodaj task",
@@ -88,6 +90,8 @@ const en: Record<TranslationKey, string> = {
   "app.connected": "Connected",
   "app.disconnected": "Disconnected",
   "app.language": "Language",
+  "app.themeDark": "Switch to dark mode",
+  "app.themeLight": "Switch to light mode",
 
   "taskList.title": "Tasks",
   "taskList.add": "Add task",

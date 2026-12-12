@@ -9,6 +9,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -38,6 +39,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     setLanguageState(next);
     storeLanguage(next);
   }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
 
   const t = useCallback(
     (key: TranslationKey, vars?: Vars) => translate(language, key, vars),

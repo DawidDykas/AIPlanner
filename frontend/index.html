@@ -2,10 +2,23 @@
 <html lang="pl">
   <head>
     <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>AI Planner - LangChain Task Tracker</title>
+    <script>
+      // Apply the stored theme before first paint to avoid a flash.
+      (function () {
+        try {
+          if (localStorage.getItem("aiplanner.theme") === "light") {
+            document.documentElement.dataset.theme = "light";
+          }
+        } catch (error) {
+          // Storage disabled: dark is the default.
+        }
+      })();
+    </script>
   </head>
-  <body class="bg-gray-950 text-gray-100">
+  <body>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
