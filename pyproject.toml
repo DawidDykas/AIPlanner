@@ -1,7 +1,12 @@
 [project]
 name = "aiplanner"
 version = "0.1.0"
-description = "Add your description here"
+description = "AI Planner - LangChain audio task tracker (backend: backend/, frontend: frontend/)"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.11"
 dependencies = []
+
+[tool.uv]
+# The backend is a standalone FastAPI app; its dependencies live in
+# backend/requirements.txt and are installed in the backend Docker image.
+package = false
