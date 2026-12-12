@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import type { Task, TaskStatus } from "@/types";
+import { useLanguage } from "@/lib/language";
 
 interface TaskItemProps {
   task: Task;
@@ -29,35 +30,32 @@ interface TaskItemProps {
 
 const STATUS_CONFIG: Record<
   TaskStatus,
-  { icon: typeof CheckCircle2; color: string; bgColor: string; label: string }
+  { icon: typeof CheckCircle2; color: string; bgColor: string }
 > = {
   pending: {
     icon: Circle,
     color: "text-gray-400",
     bgColor: "bg-gray-800/50",
-    label: "Oczekuje",
   },
   in_progress: {
     icon: Clock,
     color: "text-yellow-400",
     bgColor: "bg-yellow-900/20",
-    label: "W trakcie",
   },
   completed: {
     icon: CheckCircle2,
     color: "text-green-400",
     bgColor: "bg-green-900/20",
-    label: "Ukończone",
   },
   failed: {
     icon: AlertCircle,
     color: "text-red-400",
     bgColor: "bg-red-900/20",
-    label: "Błąd",
   },
 };
 
 export function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
+  const { t } = useLanguage();
   const [expanded, setExpanded] = useState(false);
   const config = STATUS_CONFIG[task.status];
   const Icon = config.icon;
@@ -86,7 +84,7 @@ export function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
             "flex-shrink-0 transition-transform hover:scale-110",
             isCompleted && "animate-check-bounce"
           )}
-          aria-label={`Toggle task: ${task.title}`}
+          aria-label={t("taskItem.toggleTask", { title: task.title })}
         >
           <Icon
             size={24}
@@ -137,7 +135,7 @@ export function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
           <button
             onClick={() => setExpanded(!expanded)}
             className="text-gray-400 hover:text-gray-200 transition-colors"
-            aria-label="Toggle details"
+            aria-label={t("taskItem.toggleDetails")}
           >
             {expanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
@@ -147,9 +145,9 @@ export function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
         <button
           onClick={() => onDelete?.(task.id)}
           className="text-gray-500 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-all text-xs"
-          aria-label={`Delete task: ${task.title}`}
+          aria-label={t("taskItem.deleteTask", { title: task.title })}
         >
-          Usun
+          {t("taskItem.delete")}
         </button>
       </div>
 
@@ -158,13 +156,13 @@ export function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
         <div className="px-4 pb-4 pt-0 animate-fade-in">
           <div className="rounded-lg bg-gray-900/50 p-3 border border-gray-700/30">
             <h4 className="text-xs font-semibold text-gray-400 mb-1 uppercase tracking-wider">
-              Podsumowanie
+              {t("taskItem.summary")}
             </h4>
             <p className="text-sm text-gray-200">{task.summary}</p>
             {task.llm_response && (
               <div className="mt-3">
                 <h4 className="text-xs font-semibold text-gray-400 mb-1 uppercase tracking-wider">
-                  Pelna odpowiedz LLM
+                  {t("taskItem.llmResponse")}
                 </h4>
                 <p className="text-xs text-gray-300 whitespace-pre-wrap">
                   {task.llm_response}

@@ -5,11 +5,13 @@
  * This is the root of the component tree.
  */
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Wifi, WifiOff, Radio } from "lucide-react";
 import { clsx } from "clsx";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { createId } from "@/lib/id";
+import { buildStartListening } from "@/lib/wsMessages";
+import { useLanguage } from "@/lib/language";
 import { buildWebSocketUrl } from "@/lib/wsUrl";
 import { TaskList } from "@/components/TaskList";
 import { AudioRecorder } from "@/components/AudioRecorder";
@@ -25,6 +27,7 @@ import type {
 } from "@/types";
 
 export function App() {
+  const { language, setLanguage, t } = useLanguage();
   // Stable per-tab session identifier. The backend validates this as a UUID.
   const [taskListId] = useState<string>(() => createId());
   // Same-origin WS URL, routed through the Vite/proxy to the backend.
@@ -85,11 +88,8 @@ export function App() {
   });
 
   const handleStartListening = useCallback(() => {
-    send({
-      type: "start_listening",
-      task_list_id: taskListId,
-    });
-  }, [send, taskListId]);
+    send(buildStartListening(taskListId, language));
+  }, [send, taskListId, language]);
 
   const handleStopListening = useCallback(() => {
     send({ type: "stop_listening" });
@@ -97,6 +97,19 @@ export function App() {
 
   const isConnected = wsState === "connected";
   const isListening = wsStatus?.listening ?? false;
+  const listeningRef = useRef(isListening);
+  listeningRef.current = isListening;
+
+  // Switching language mid-session updates the backend immediately, so the
+  // next chunk is transcribed and summarised in the new language.
+  const previousLanguage = useRef(language);
+  useEffect(() => {
+    if (previousLanguage.current === language) return;
+    previousLanguage.current = language;
+    if (listeningRef.current) {
+      send(buildStartListening(taskListId, language));
+    }
+  }, [language, send, taskListId]);
 
   return (
     <div className="min-h-screen bg-gray-950 text-gray-100">
@@ -114,8 +127,29 @@ export function App() {
               </span>
             </div>
 
-            {/* Connection status */}
+            {/* Language + connection status */}
             <div className="flex items-center gap-3">
+              <div
+                className="flex items-center gap-0.5 rounded-lg bg-gray-800 p-0.5 border border-gray-700/30"
+                aria-label={t("app.language")}
+                role="group"
+              >
+                {(["pl", "en"] as const).map((code) => (
+                  <button
+                    key={code}
+                    onClick={() => setLanguage(code)}
+                    aria-pressed={language === code}
+                    className={clsx(
+                      "px-2 py-1 rounded-md text-xs font-semibold uppercase transition-colors",
+                      language === code
+                        ? "bg-primary-600 text-white"
+                        : "text-gray-400 hover:text-gray-200"
+                    )}
+                  >
+                    {code}
+                  </button>
+                ))}
+              </div>
               <button
                 onClick={isConnected ? disconnect : connect}
                 className={clsx(
@@ -128,12 +162,12 @@ export function App() {
                 {isConnected ? (
                   <>
                     <Wifi size={14} />
-                    Polaczono
+                    {t("app.connected")}
                   </>
                 ) : (
                   <>
                     <WifiOff size={14} />
-                    Rozlaczono
+                    {t("app.disconnected")}
                   </>
                 )}
               </button>

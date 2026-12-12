@@ -8,6 +8,8 @@
 import { useEffect, useState } from "react";
 import { Activity, Zap, CheckCircle2 } from "lucide-react";
 import { clsx } from "clsx";
+import { useLanguage } from "@/lib/language";
+import { progressKey } from "@/lib/i18n";
 import type { WSTaskUpdate, WSAnalysisProgress, TaskStatus } from "@/types";
 
 interface LiveDashboardProps {
@@ -39,6 +41,7 @@ export function LiveDashboard({
   totalTasks,
   completedTasks,
 }: LiveDashboardProps) {
+  const { t } = useLanguage();
   const [recentUpdates, setRecentUpdates] = useState<AnimatedTask[]>([]);
 
   // Add new task updates to the list
@@ -56,7 +59,7 @@ export function LiveDashboard({
         return [
           {
             id: taskUpdate.task_id,
-            title: taskUpdate.title || `Task ${taskUpdate.task_id.slice(0, 8)}...`,
+            title: taskUpdate.title || t("dashboard.taskFallback", { id: taskUpdate.task_id.slice(0, 8) }),
             status: taskUpdate.status,
             summary: taskUpdate.summary,
             confidence: taskUpdate.confidence,
@@ -69,6 +72,11 @@ export function LiveDashboard({
   }, [taskUpdate]);
 
   const progressPercent = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+  const progressLabel = (() => {
+    if (!progress) return "";
+    const key = progressKey(progress.stage);
+    return key ? t(key) : progress.message;
+  })();
 
   return (
     <div className="rounded-xl bg-gray-800/50 border border-gray-700/50 p-4">
@@ -82,12 +90,12 @@ export function LiveDashboard({
               isListening ? "text-green-400" : "text-gray-500"
             )}
           />
-          <h3 className="text-sm font-medium text-gray-300">Live Dashboard</h3>
+          <h3 className="text-sm font-medium text-gray-300">{t("dashboard.title")}</h3>
         </div>
         {isListening && (
           <span className="flex items-center gap-1 text-xs text-green-400">
             <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse" />
-            Aktywne
+            {t("dashboard.active")}
           </span>
         )}
       </div>
@@ -125,10 +133,10 @@ export function LiveDashboard({
         </div>
         <div>
           <p className="text-sm text-gray-300">
-            {completedTasks} / {totalTasks} taskow
+            {t("dashboard.tasks", { completed: completedTasks, total: totalTasks })}
           </p>
           <p className="text-xs text-gray-500">
-            {Math.round(progressPercent)}% ukończone
+            {t("dashboard.completed", { percent: Math.round(progressPercent) })}
           </p>
         </div>
       </div>
@@ -138,7 +146,7 @@ export function LiveDashboard({
         <div className="mb-4 p-3 rounded-lg bg-gray-900/30 border border-gray-700/20 animate-fade-in">
           <div className="flex items-center gap-2 mb-2">
             <Zap size={12} className="text-primary-400" />
-            <span className="text-xs text-gray-400">{progress.message}</span>
+            <span className="text-xs text-gray-400">{progressLabel}</span>
           </div>
           <div className="h-1 bg-gray-700 rounded-full overflow-hidden">
             <div
@@ -152,13 +160,13 @@ export function LiveDashboard({
       {/* Recent completed tasks */}
       <div className="space-y-2">
         <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider">
-          Ostatnie aktualizacje
+          {t("dashboard.recent")}
         </h4>
         {recentUpdates.length === 0 ? (
           <p className="text-xs text-gray-600 py-4 text-center">
             {isListening
-              ? "Analizowanie transkrypcji..."
-              : "Brak aktualizacji. Uruchom nagrywanie aby rozpoczac."}
+              ? t("dashboard.analyzing")
+              : t("dashboard.noUpdates")}
           </p>
         ) : (
           recentUpdates.map((task) => (

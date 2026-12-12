@@ -11,6 +11,8 @@
 import { useEffect, useRef, useState } from "react";
 import { MessageSquare, Globe, ArrowDown } from "lucide-react";
 import { clsx } from "clsx";
+import { useLanguage } from "@/lib/language";
+import { progressKey } from "@/lib/i18n";
 import type { WSTranscript, WSAnalysisProgress } from "@/types";
 
 interface TranscriptViewProps {
@@ -21,6 +23,7 @@ interface TranscriptViewProps {
 }
 
 export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
+  const { t } = useLanguage();
   const [entries, setEntries] = useState<
     Array<{
       id: number;
@@ -71,13 +74,19 @@ export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
     return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
+  const progressLabel = (() => {
+    if (!progress) return "";
+    const key = progressKey(progress.stage);
+    return key ? t(key) : progress.message;
+  })();
+
   return (
     <div className="rounded-xl bg-gray-800/50 border border-gray-700/50 p-4 flex flex-col h-full">
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <MessageSquare size={16} className="text-primary-400" />
-          <h3 className="text-sm font-medium text-gray-300">Transkrypcja</h3>
+          <h3 className="text-sm font-medium text-gray-300">{t("transcript.title")}</h3>
           {entries.length > 0 && (
             <span className="text-xs text-gray-500 bg-gray-700 px-1.5 py-0.5 rounded">
               {entries.length}
@@ -94,7 +103,7 @@ export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
                 style={{ width: `${progress.progress * 100}%` }}
               />
             </div>
-            <span className="text-xs text-gray-500">{progress.message}</span>
+            <span className="text-xs text-gray-500">{progressLabel}</span>
           </div>
         )}
       </div>
@@ -108,7 +117,7 @@ export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
         {entries.length === 0 ? (
           <div className="text-center text-gray-500 text-sm py-8">
             <MessageSquare size={24} className="mx-auto mb-2 opacity-50" />
-            <p>Transkrypcja pojawi sie tutaj po uruchomieniu nagrywania.</p>
+            <p>{t("transcript.empty")}</p>
           </div>
         ) : (
           entries.map((entry) => (
@@ -155,7 +164,7 @@ export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
           className="mt-2 self-center text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1 transition-colors"
         >
           <ArrowDown size={12} />
-          Przewin w dol
+          {t("transcript.scrollDown")}
         </button>
       )}
     </div>

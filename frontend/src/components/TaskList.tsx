@@ -13,6 +13,7 @@ import { Plus, ListChecks } from "lucide-react";
 import { TaskItem } from "./TaskItem";
 import type { Task, TaskStatus, WSTaskUpdate } from "@/types";
 import { applyTaskUpdate, countTaskStats } from "@/lib/tasks";
+import { useLanguage } from "@/lib/language";
 import {
   fetchTasks,
   createTask,
@@ -28,6 +29,7 @@ interface TaskListProps {
 }
 
 export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
+  const { t } = useLanguage();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskDescription, setNewTaskDescription] = useState("");
@@ -47,7 +49,7 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
       const response = await fetchTasks();
       setTasks(response.tasks);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load tasks");
+      setError(err instanceof Error ? err.message : t("taskList.loadError"));
     } finally {
       setIsLoading(false);
     }
@@ -83,9 +85,9 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
       setNewTaskDescription("");
       setIsAdding(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create task");
+      setError(err instanceof Error ? err.message : t("taskList.createError"));
     }
-  }, [newTaskTitle, newTaskDescription, tasks.length]);
+  }, [newTaskTitle, newTaskDescription, tasks.length, t]);
 
   const handleDeleteTask = useCallback(async (taskId: string) => {
     try {
@@ -93,9 +95,9 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
       await deleteTask(taskId);
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to delete task");
+      setError(err instanceof Error ? err.message : t("taskList.deleteError"));
     }
-  }, []);
+  }, [t]);
 
   const handleToggleTask = useCallback(
     async (taskId: string) => {
@@ -120,10 +122,10 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
           )
         );
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to update task");
+        setError(err instanceof Error ? err.message : t("taskList.updateError"));
       }
     },
-    [tasks]
+    [tasks, t]
   );
 
   // Real-time updates pushed over the WebSocket.
@@ -147,7 +149,7 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <ListChecks size={20} className="text-primary-400" />
-          <h2 className="text-lg font-semibold text-gray-100">Taski</h2>
+          <h2 className="text-lg font-semibold text-gray-100">{t("taskList.title")}</h2>
           <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full">
             {completedCount}/{tasks.length}
           </span>
@@ -157,7 +159,7 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
           className="text-xs text-primary-400 hover:text-primary-300 flex items-center gap-1 transition-colors"
         >
           <Plus size={14} />
-          Dodaj task
+          {t("taskList.add")}
         </button>
       </div>
 
@@ -171,7 +173,7 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
             />
           </div>
           <p className="text-xs text-gray-500 mt-1">
-            {Math.round(progress)}% ukończone
+            {t("taskList.progress", { percent: Math.round(progress) })}
           </p>
         </div>
       )}
@@ -190,7 +192,7 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
             type="text"
             value={newTaskTitle}
             onChange={(e) => setNewTaskTitle(e.target.value)}
-            placeholder="Nazwa taska..."
+            placeholder={t("taskList.titlePlaceholder")}
             className="w-full bg-gray-900/50 border border-gray-600/50 rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-primary-500/50 mb-2"
             autoFocus
             onKeyDown={(e) => {
@@ -202,7 +204,7 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
             type="text"
             value={newTaskDescription}
             onChange={(e) => setNewTaskDescription(e.target.value)}
-            placeholder="Opis (opcjonalny)..."
+            placeholder={t("taskList.descriptionPlaceholder")}
             className="w-full bg-gray-900/50 border border-gray-600/50 rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-primary-500/50 mb-2"
             onKeyDown={(e) => {
               if (e.key === "Enter") handleAddTask();
@@ -214,14 +216,14 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
               onClick={() => setIsAdding(false)}
               className="px-3 py-1.5 text-xs text-gray-400 hover:text-gray-200 transition-colors"
             >
-              Anuluj
+              {t("taskList.cancel")}
             </button>
             <button
               onClick={handleAddTask}
               disabled={!newTaskTitle.trim()}
               className="px-3 py-1.5 text-xs bg-primary-600 hover:bg-primary-500 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-white transition-colors"
             >
-              Dodaj
+              {t("taskList.addConfirm")}
             </button>
           </div>
         </div>
@@ -231,12 +233,12 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
       <div className="flex-1 overflow-y-auto space-y-2 pr-1">
         {isLoading ? (
           <div className="text-center text-gray-500 text-sm py-8">
-            Ladowanie taskow...
+            {t("taskList.loading")}
           </div>
         ) : tasks.length === 0 ? (
           <div className="text-center text-gray-500 text-sm py-8">
             <ListChecks size={32} className="mx-auto mb-2 opacity-50" />
-            Brak taskow. Dodaj pierwszy task powyzej.
+            {t("taskList.empty")}
           </div>
         ) : (
           tasks.map((task) => (

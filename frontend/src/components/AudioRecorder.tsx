@@ -12,6 +12,7 @@ import { useCallback } from "react";
 import { Mic, Pause, Play, Square } from "lucide-react";
 import { clsx } from "clsx";
 import { useAudio } from "@/hooks/useAudio";
+import { useLanguage } from "@/lib/language";
 import type { WSClientMessage } from "@/types";
 
 interface AudioRecorderProps {
@@ -43,6 +44,7 @@ export function AudioRecorder({
   onStopListening,
   taskListId,
 }: AudioRecorderProps) {
+  const { t } = useLanguage();
   const audioChunkHandler = useCallback(
     (base64Data: string, timestamp: number) => {
       if (!taskListId) return;
@@ -79,7 +81,7 @@ export function AudioRecorder({
     <div className="rounded-xl bg-gray-800/50 border border-gray-700/50 p-4">
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
-        <h3 className="text-sm font-medium text-gray-300">Nagrywanie audio</h3>
+        <h3 className="text-sm font-medium text-gray-300">{t("audio.title")}</h3>
         {isActive && (
           <span className="text-xs text-gray-400 font-mono">
             {formatDuration(duration)}
@@ -136,7 +138,7 @@ export function AudioRecorder({
             )}
           >
             <Mic size={16} />
-            Nagrywaj
+            {t("audio.record")}
           </button>
         ) : (
           <>
@@ -147,12 +149,12 @@ export function AudioRecorder({
               {recordingState === "paused" ? (
                 <>
                   <Play size={16} />
-                  Wznow
+                  {t("audio.resume")}
                 </>
               ) : (
                 <>
                   <Pause size={16} />
-                  Pauza
+                  {t("audio.pause")}
                 </>
               )}
             </button>
@@ -161,7 +163,7 @@ export function AudioRecorder({
               className="flex-1 flex items-center justify-center gap-2 px-4 py-3 rounded-lg text-sm font-medium bg-gray-700 hover:bg-gray-600 text-gray-200 transition-colors"
             >
               <Square size={16} />
-              Zatrzymaj
+              {t("audio.stop")}
             </button>
           </>
         )}
@@ -181,12 +183,12 @@ export function AudioRecorder({
                   : "bg-gray-600"
           )}
         />
-        {recordingState === "recording" && "Nagrywanie..."}
-        {recordingState === "paused" && "Wstrzymano"}
-        {recordingState === "idle" && !isConnected && "Brak polaczenia WebSocket"}
-        {recordingState === "idle" && isConnected && !taskListId && "Wybierz liste taskow"}
-        {recordingState === "idle" && isConnected && !!taskListId && "Gotowy do nagrywania"}
-        {recordingState === "error" && "Blad nagrywania"}
+        {recordingState === "recording" && t("audio.recording")}
+        {recordingState === "paused" && t("audio.paused")}
+        {recordingState === "idle" && !isConnected && t("audio.noConnection")}
+        {recordingState === "idle" && isConnected && !taskListId && t("audio.noList")}
+        {recordingState === "idle" && isConnected && !!taskListId && t("audio.ready")}
+        {recordingState === "error" && t("audio.error")}
       </div>
     </div>
   );

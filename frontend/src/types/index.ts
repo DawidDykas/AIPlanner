@@ -1,5 +1,8 @@
 /** TypeScript types matching the backend Pydantic schemas. */
 
+/** Processing and UI language (must match the backend Literal). */
+export type Language = "pl" | "en";
+
 // ===== Task Types =====
 
 export type TaskStatus = "pending" | "in_progress" | "completed" | "failed";
@@ -93,6 +96,7 @@ export interface WSAudioChunk {
 export interface WSStartListening {
   type: "start_listening";
   task_list_id: string;
+  language: Language;
 }
 
 export interface WSStopListening {
@@ -145,6 +149,7 @@ export interface WSStatus {
   listening: boolean;
   task_list_id: string | null;
   active_tasks: number;
+  language: Language;
 }
 
 export type WSServerMessage =
