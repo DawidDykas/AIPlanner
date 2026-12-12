@@ -22,7 +22,7 @@ class _Info:
 
 
 class _FakeModel:
-    def transcribe(self, path: str, language: str, beam_size: int, vad_filter: bool):
+    def transcribe(self, _path: str, language: str, beam_size: int, vad_filter: bool):
         assert language == "pl"
         assert beam_size == 5
         assert vad_filter is True

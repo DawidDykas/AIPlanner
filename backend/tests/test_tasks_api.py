@@ -52,3 +52,29 @@ def test_reorder_respects_explicit_order_values() -> None:
 
         tasks = client.get("/api/tasks").json()["tasks"]
         assert [task["title"] for task in tasks] == ["C", "A", "B"]
+
+
+def test_task_crud_roundtrip() -> None:
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/tasks", json={"title": "CRUD", "description": "desc"}
+        )
+        assert created.status_code == 201
+        task_id = created.json()["id"]
+
+        fetched = client.get(f"/api/tasks/{task_id}")
+        assert fetched.status_code == 200
+        assert fetched.json()["title"] == "CRUD"
+
+        listed = client.get("/api/tasks").json()["tasks"]
+        assert any(task["id"] == task_id for task in listed)
+
+        updated = client.patch(
+            f"/api/tasks/{task_id}", json={"title": "CRUD v2", "status": "in_progress"}
+        )
+        assert updated.status_code == 200
+        assert updated.json()["title"] == "CRUD v2"
+        assert updated.json()["status"] == "in_progress"
+
+        assert client.delete(f"/api/tasks/{task_id}").status_code == 204
+        assert client.get(f"/api/tasks/{task_id}").status_code == 404

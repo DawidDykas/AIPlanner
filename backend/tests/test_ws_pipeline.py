@@ -45,6 +45,7 @@ def client(monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
         async def fake_transcribe(
             audio_data: bytes, *, mime_type: str = "audio/webm"
         ) -> TranscriptionResult:
+            _ = (audio_data, mime_type)
             calls["transcribe"] += 1
             return TranscriptionResult(
                 text="omowilismy architekture mikroserwisow",
