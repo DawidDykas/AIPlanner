@@ -144,7 +144,7 @@ export async function reorderTasks(
  *
  * GET /api/config/llm
  *
- * @returns Promise<LLMConfig> with provider, model, available_providers
+ * @returns Promise<LLMConfig> with the active model
  */
 export async function fetchLLMConfig(): Promise<LLMConfig> {
   return apiFetch<LLMConfig>("/config/llm");

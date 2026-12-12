@@ -1,8 +1,8 @@
 /**
- * ConfigPanel - LLM provider configuration.
+ * ConfigPanel - OpenAI model configuration.
  *
- * Allows switching between OpenAI and Ollama providers
- * and viewing current configuration.
+ * The backend is OpenAI-only: LLM analysis and Whisper transcription both use
+ * the configured API key. This panel lets the user change the chat model.
  */
 
 import { useState, useEffect } from "react";
@@ -13,16 +13,11 @@ import type { LLMConfig } from "@/types";
 
 export function ConfigPanel() {
   const [config, setConfig] = useState<LLMConfig | null>(null);
-  const [selectedProvider, setSelectedProvider] = useState("");
-  const [customModel, setCustomModel] = useState("");
+  const [model, setModel] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-
-  useEffect(() => {
-    loadConfig();
-  }, []);
 
   const loadConfig = async () => {
     try {
@@ -30,7 +25,7 @@ export function ConfigPanel() {
       setError(null);
       const cfg = await fetchLLMConfig();
       setConfig(cfg);
-      setSelectedProvider(cfg.provider);
+      setModel(cfg.model);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load config");
     } finally {
@@ -38,16 +33,20 @@ export function ConfigPanel() {
     }
   };
 
+  useEffect(() => {
+    void loadConfig();
+  }, []);
+
   const handleSave = async () => {
+    if (!model.trim()) return;
+
     try {
       setIsSaving(true);
       setError(null);
       setSuccess(false);
-      const updated = await updateLLMConfig({
-        provider: selectedProvider,
-        model: customModel || undefined,
-      });
+      const updated = await updateLLMConfig({ model: model.trim() });
       setConfig(updated);
+      setModel(updated.model);
       setSuccess(true);
       setTimeout(() => setSuccess(false), 2000);
     } catch (err) {
@@ -71,7 +70,7 @@ export function ConfigPanel() {
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <Settings size={16} className="text-gray-400" />
-          <h3 className="text-sm font-medium text-gray-300">Konfiguracja LLM</h3>
+          <h3 className="text-sm font-medium text-gray-300">Konfiguracja OpenAI</h3>
         </div>
         <button
           onClick={loadConfig}
@@ -95,61 +94,37 @@ export function ConfigPanel() {
         </div>
       )}
 
-      {/* Provider selection */}
       <div className="space-y-3">
         <div>
           <label className="block text-xs text-gray-500 mb-1">Provider</label>
-          <div className="grid grid-cols-2 gap-2">
-            {config?.available_providers.map((provider) => (
-              <button
-                key={provider}
-                onClick={() => {
-                  setSelectedProvider(provider);
-                  setCustomModel("");
-                }}
-                className={clsx(
-                  "px-3 py-2 rounded-lg text-sm font-medium transition-all border",
-                  selectedProvider === provider
-                    ? "bg-primary-600/20 border-primary-500/50 text-primary-300"
-                    : "bg-gray-900/30 border-gray-700/30 text-gray-400 hover:border-gray-600/50"
-                )}
-              >
-                {provider === "openai" ? "OpenAI" : "Ollama (lokalny)"}
-              </button>
-            ))}
+          <div className="px-3 py-2 rounded-lg bg-gray-900/30 border border-gray-700/30 text-sm text-gray-300">
+            OpenAI
           </div>
         </div>
 
-        {/* Custom model input */}
         <div>
-          <label className="block text-xs text-gray-500 mb-1">
-            Model (opcjonalny)
-          </label>
+          <label className="block text-xs text-gray-500 mb-1">Model</label>
           <input
             type="text"
-            value={customModel}
-            onChange={(e) => setCustomModel(e.target.value)}
-            placeholder={
-              selectedProvider === "openai" ? "gpt-4o" : "llama3.1"
-            }
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
+            placeholder="gpt-4o"
             className="w-full bg-gray-900/50 border border-gray-600/50 rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-primary-500/50"
           />
         </div>
 
-        {/* Current config */}
         {config && (
           <div className="p-2 rounded-lg bg-gray-900/30 text-xs text-gray-500">
-            <p>Aktualny: {config.provider} / {config.model}</p>
+            <p>Aktualny: {config.model}</p>
           </div>
         )}
 
-        {/* Save button */}
         <button
           onClick={handleSave}
-          disabled={isSaving}
+          disabled={isSaving || !model.trim()}
           className={clsx(
             "w-full px-4 py-2 rounded-lg text-sm font-medium transition-colors",
-            isSaving
+            isSaving || !model.trim()
               ? "bg-gray-700 text-gray-500 cursor-not-allowed"
               : "bg-primary-600 hover:bg-primary-500 text-white"
           )}

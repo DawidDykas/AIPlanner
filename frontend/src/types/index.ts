@@ -55,13 +55,10 @@ export interface TaskReorderRequest {
 // ===== LLM Config Types =====
 
 export interface LLMConfig {
-  provider: string;
   model: string;
-  available_providers: string[];
 }
 
 export interface LLMConfigUpdate {
-  provider: string;
   model?: string;
 }
 
