@@ -107,6 +107,7 @@ def test_pipeline_reuses_one_analyzer_and_completes_task(client: TestClient) -> 
             if index == 0:
                 assert len(updates) == 1
                 assert updates[0]["task_id"] == task_id
+                assert updates[0]["title"] == "Architektura"
                 # Transcript must be emitted before the LLM stage starts, and
                 # the LLM stage before the task update.
                 transcript_at = types.index("transcript")

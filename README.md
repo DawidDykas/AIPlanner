@@ -180,6 +180,7 @@ CI (`.github/workflows/ci.yml`) uruchamia oba zestawy oraz buduje obrazy Dockera
 {
   "type": "task_update",
   "task_id": "task-uuid",
+  "title": "Omów architekturę",
   "status": "completed",
   "summary": "Omówiono architekturę mikroserwisów - podział na services, komunikacja przez API Gateway",
   "confidence": 0.87,

@@ -378,6 +378,7 @@ async def _process_audio_chunk(
                 await _send_json(websocket, {
                     "type": "task_update",
                     "task_id": update["task_id"],
+                    "title": update["title"],
                     "status": update["status"],
                     "summary": update["summary"],
                     "llm_response": update["llm_response"],

@@ -114,6 +114,7 @@ export interface WSTranscript {
 export interface WSTaskUpdate {
   type: "task_update";
   task_id: string;
+  title: string;
   status: TaskStatus;
   summary: string;
   llm_response: string;

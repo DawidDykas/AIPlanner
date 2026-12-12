@@ -56,7 +56,7 @@ export function LiveDashboard({
         return [
           {
             id: taskUpdate.task_id,
-            title: `Task ${taskUpdate.task_id.slice(0, 8)}...`,
+            title: taskUpdate.title || `Task ${taskUpdate.task_id.slice(0, 8)}...`,
             status: taskUpdate.status,
             summary: taskUpdate.summary,
             confidence: taskUpdate.confidence,
@@ -182,7 +182,7 @@ export function LiveDashboard({
               />
               <div className="flex-1 min-w-0">
                 <p className="text-xs text-gray-300 truncate">
-                  {task.id.slice(0, 12)}...
+                  {task.title}
                 </p>
                 {task.summary && (
                   <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">

@@ -25,6 +25,7 @@ function makeUpdate(overrides: Partial<WSTaskUpdate> = {}): WSTaskUpdate {
   return {
     type: "task_update",
     task_id: "task-1",
+    title: "Architektura",
     status: "completed",
     summary: "Omowiono architekture",
     llm_response: "Szczegoly",
