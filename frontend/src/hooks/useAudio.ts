@@ -1,19 +1,14 @@
 /**
- * useAudio hook - manages audio recording from the microphone.
+ * useAudio hook - manages microphone recording from the browser.
  *
- * Uses the MediaRecorder API to capture audio chunks
- * and provides base64-encoded data for WebSocket streaming.
- *
- * Features:
- * - Configurable chunk duration
- * - Automatic chunk splitting
- * - Audio level monitoring
- * - Start/stop/pause controls
+ * Each audio chunk is recorded as a complete, standalone segment via
+ * {@link ChunkRecorder}, so Whisper receives decodable files and no audio is
+ * lost when recording stops. The AudioContext is always closed on stop/unmount.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// ===== Types =====
+import { ChunkRecorder } from "@/lib/chunkRecorder";
 
 export type RecordingState = "idle" | "recording" | "paused" | "error";
 
@@ -48,34 +43,41 @@ export interface UseAudioReturn {
 const DEFAULT_MIME_TYPE = "audio/webm;codecs=opus";
 
 export function useAudio(options: UseAudioOptions): UseAudioReturn {
-  const { chunkDuration = 5000, mimeType = DEFAULT_MIME_TYPE, onChunk, onError } =
-    options;
+  const { chunkDuration = 5000, mimeType = DEFAULT_MIME_TYPE, onChunk, onError } = options;
 
   const [state, setState] = useState<RecordingState>("idle");
   const [audioLevel, setAudioLevel] = useState(0);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const chunksRef = useRef<Blob[]>([]);
-  const chunkTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const durationTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const animationFrameRef = useRef<number | null>(null);
-  const startTimeRef = useRef<number>(0);
+  const durationTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const chunkRecorderRef = useRef<ChunkRecorder | null>(null);
+  const startTimeRef = useRef(0);
   const mountedRef = useRef(true);
 
-  // Audio level monitoring
+  // Keep callbacks stable without forcing consumers to memoize them.
+  const onChunkRef = useRef(onChunk);
+  const onErrorRef = useRef(onError);
+  useEffect(() => {
+    onChunkRef.current = onChunk;
+  }, [onChunk]);
+  useEffect(() => {
+    onErrorRef.current = onError;
+  }, [onError]);
+
   const monitorAudioLevel = useCallback(() => {
-    if (!analyserRef.current || !mountedRef.current) return;
+    const analyser = analyserRef.current;
+    if (!analyser || !mountedRef.current) return;
 
-    const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
-    analyserRef.current.getByteFrequencyData(dataArray);
+    const dataArray = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(dataArray);
 
-    // Calculate RMS level
     let sum = 0;
-    for (let i = 0; i < dataArray.length; i++) {
+    for (let i = 0; i < dataArray.length; i += 1) {
       sum += (dataArray[i] ?? 0) / 255;
     }
     const rms = sum / dataArray.length;
@@ -84,59 +86,49 @@ export function useAudio(options: UseAudioOptions): UseAudioReturn {
     animationFrameRef.current = requestAnimationFrame(monitorAudioLevel);
   }, []);
 
-  const cleanupRecording = useCallback(() => {
-    if (animationFrameRef.current) {
+  const sendChunk = useCallback((blob: Blob, timestamp: number) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (!mountedRef.current) return;
+      const result = reader.result;
+      if (typeof result !== "string") return;
+      const base64 = result.split(",")[1] ?? "";
+      if (base64) {
+        onChunkRef.current(base64, timestamp);
+      }
+    };
+    reader.readAsDataURL(blob);
+  }, []);
+
+  const cleanup = useCallback(() => {
+    if (animationFrameRef.current !== null) {
       cancelAnimationFrame(animationFrameRef.current);
       animationFrameRef.current = null;
     }
-    if (chunkTimerRef.current) {
-      clearInterval(chunkTimerRef.current);
-      chunkTimerRef.current = null;
-    }
-    if (durationTimerRef.current) {
+    if (durationTimerRef.current !== null) {
       clearInterval(durationTimerRef.current);
       durationTimerRef.current = null;
+    }
+    if (chunkRecorderRef.current) {
+      chunkRecorderRef.current.stop();
+      chunkRecorderRef.current = null;
+    }
+    if (audioContextRef.current) {
+      void audioContextRef.current.close();
+      audioContextRef.current = null;
     }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
     }
-    mediaRecorderRef.current = null;
     analyserRef.current = null;
-    chunksRef.current = [];
   }, []);
-
-  const processChunk = useCallback(
-    (chunks: Blob[]) => {
-      if (chunks.length === 0) return;
-
-      const blob = new Blob(chunks, { type: mimeType });
-      const timestamp = (Date.now() - startTimeRef.current) / 1000;
-
-      // Convert to base64
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (!mountedRef.current) return;
-        const result = reader.result;
-        if (typeof result === "string") {
-          // Remove data URL prefix (data:audio/webm;codecs=opus;base64,)
-          const base64 = result.split(",")[1] ?? "";
-          if (base64) {
-            onChunk(base64, timestamp);
-          }
-        }
-      };
-      reader.readAsDataURL(blob);
-    },
-    [mimeType, onChunk]
-  );
 
   const start = useCallback(async () => {
     try {
       setError(null);
-      chunksRef.current = [];
+      cleanup();
 
-      // Request microphone access
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -147,128 +139,84 @@ export function useAudio(options: UseAudioOptions): UseAudioReturn {
       });
 
       if (!mountedRef.current) {
-        stream.getTracks().forEach((t) => t.stop());
+        stream.getTracks().forEach((track) => track.stop());
         return;
       }
-
       streamRef.current = stream;
 
-      // Set up audio analyser for level monitoring
       const audioContext = new AudioContext();
+      audioContextRef.current = audioContext;
+      void audioContext.resume();
       const source = audioContext.createMediaStreamSource(stream);
       const analyser = audioContext.createAnalyser();
       analyser.fftSize = 256;
       source.connect(analyser);
       analyserRef.current = analyser;
 
-      // Set up MediaRecorder
-      const recorder = new MediaRecorder(stream, { mimeType });
-      mediaRecorderRef.current = recorder;
+      const chunkRecorder = new ChunkRecorder({
+        createRecorder: () => new MediaRecorder(stream, { mimeType }),
+        chunkDurationMs: chunkDuration,
+        mimeType,
+        now: () => Date.now(),
+        onChunk: sendChunk,
+      });
+      chunkRecorderRef.current = chunkRecorder;
 
-      recorder.ondataavailable = (event) => {
-        if (event.data.size > 0) {
-          chunksRef.current.push(event.data);
-        }
-      };
-
-      recorder.onstop = () => {
-        processChunk(chunksRef.current);
-        chunksRef.current = [];
-      };
-
-      recorder.onerror = (event) => {
-        const error = new Error(
-          `MediaRecorder error: ${(event as ErrorEvent).message || "Unknown error"}`
-        );
-        setError(error.message);
-        setState("error");
-        cleanupRecording();
-        onError?.(error);
-      };
-
-      // Start recording
-      recorder.start(chunkDuration);
       startTimeRef.current = Date.now();
+      chunkRecorder.start();
       setState("recording");
-
-      // Start audio level monitoring
       monitorAudioLevel();
 
-      // Set up chunk timer
-      chunkTimerRef.current = setInterval(() => {
-        if (
-          mediaRecorderRef.current &&
-          mediaRecorderRef.current.state === "recording"
-        ) {
-          mediaRecorderRef.current.requestData();
-          // Process accumulated chunks
-          processChunk(chunksRef.current);
-          chunksRef.current = [];
-        }
-      }, chunkDuration);
-
-      // Set up duration timer
       durationTimerRef.current = setInterval(() => {
         if (mountedRef.current) {
           setDuration(Math.floor((Date.now() - startTimeRef.current) / 1000));
         }
       }, 1000);
     } catch (err) {
-      const error =
+      const recordingError =
         err instanceof Error ? err : new Error("Failed to start recording");
-      setError(error.message);
+      setError(recordingError.message);
       setState("error");
-      cleanupRecording();
-      onError?.(error);
+      cleanup();
+      onErrorRef.current?.(recordingError);
     }
-  }, [
-    chunkDuration,
-    mimeType,
-    onChunk,
-    onError,
-    processChunk,
-    monitorAudioLevel,
-    cleanupRecording,
-  ]);
+  }, [chunkDuration, cleanup, mimeType, monitorAudioLevel, sendChunk]);
 
   const stop = useCallback(() => {
-    if (
-      mediaRecorderRef.current &&
-      mediaRecorderRef.current.state !== "inactive"
-    ) {
-      mediaRecorderRef.current.stop();
-    }
-    cleanupRecording();
+    chunkRecorderRef.current?.stop();
+    chunkRecorderRef.current = null;
+    cleanup();
     setState("idle");
     setAudioLevel(0);
     setDuration(0);
-  }, [cleanupRecording]);
+  }, [cleanup]);
 
   const togglePause = useCallback(() => {
-    if (!mediaRecorderRef.current) return;
+    const chunkRecorder = chunkRecorderRef.current;
+    if (!chunkRecorder) return;
 
     if (state === "recording") {
-      mediaRecorderRef.current.pause();
+      chunkRecorder.pause();
       setState("paused");
-      if (animationFrameRef.current) {
+      if (animationFrameRef.current !== null) {
         cancelAnimationFrame(animationFrameRef.current);
         animationFrameRef.current = null;
       }
     } else if (state === "paused") {
-      mediaRecorderRef.current.resume();
+      chunkRecorder.resume();
       setState("recording");
       monitorAudioLevel();
     }
   }, [state, monitorAudioLevel]);
 
-  // Cleanup on unmount
+  // Cleanup on unmount.
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      cleanupRecording();
+      cleanup();
     };
-  }, [cleanupRecording]);
+  }, [cleanup]);
 
   return {
     state,
