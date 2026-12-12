@@ -145,11 +145,12 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     await manager.connect(websocket)
 
     # Send initial status
+    initial_active = len(await crud.get_active_tasks())
     await _send_json(websocket, {
         "type": "status",
         "listening": False,
         "task_list_id": None,
-        "active_tasks": 0,
+        "active_tasks": initial_active,
     })
 
     try:
@@ -218,11 +219,12 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
             # --- Stop Listening ---
             if msg_type == "stop_listening":
                 manager.update_session(websocket, listening=False)
+                active_tasks = len(await crud.get_active_tasks())
                 await _send_json(websocket, {
                     "type": "status",
                     "listening": False,
                     "task_list_id": session.get("task_list_id") if session else None,
-                    "active_tasks": 0,
+                    "active_tasks": active_tasks,
                 })
                 logger.info("Listening stopped")
                 continue
