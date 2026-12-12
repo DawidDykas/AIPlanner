@@ -144,6 +144,10 @@ git config core.hooksPath githooks
 | PATCH  | `/api/tasks/{id}`    | Aktualizacja (m.in. `status`: `pending`/`in_progress`/`completed`)|
 | DELETE | `/api/tasks/{id}`    | Usuń task (204)                                                   |
 | POST   | `/api/tasks/reorder` | Ustaw kolejność wg przekazanych `order`                           |
+| GET    | `/api/profiles`      | Lista zapisanych profili                                         |
+| POST   | `/api/profiles`      | Zapisz bieżącą listę jako profil                                 |
+| DELETE | `/api/profiles/{id}` | Usuń profil                                                      |
+| POST   | `/api/profiles/{id}/reset` | Przywróć taski z profilu (pending, zachowana kolejność)    |
 | GET    | `/api/config/llm`    | `{ "provider": "openai" / "opencode", "model": "..." }`            |
 | PATCH  | `/api/config/llm`    | `{ "provider"?: ..., "model"?: ... }` (waliduje klucz providera)  |
 
@@ -204,6 +208,13 @@ wysyła ponownie `start_listening` z nową wartością.
 Kody błędów: `INVALID_JSON`, `UNKNOWN_MESSAGE_TYPE`, `MISSING_TASK_LIST_ID`,
 `INVALID_TASK_LIST_ID`, `INVALID_LANGUAGE`, `NOT_LISTENING`, `NO_TASK_LIST`,
 `EMPTY_AUDIO`, `PROCESSING_FAILED`.
+
+### Profile tasków
+
+Profil to zapisany snapshot listy: tytuły, opisy i kolejność. `POST
+/api/profiles/{id}/reset` zastępuje obecne taski kopią z profilu — wszystkie
+wracają jako `pending`, bez summary/LLM. W UI: przycisk **Profile** w nagłówku
+listy tasków (zapis bieżącej listy, przywrócenie, usunięcie).
 
 ## Konfiguracja LLM
 
