@@ -6,7 +6,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Wifi, WifiOff, Radio } from "lucide-react";
 import { clsx } from "clsx";
 import { useWebSocket } from "@/hooks/useWebSocket";
 import { createId } from "@/lib/id";
@@ -112,80 +111,72 @@ export function App() {
   }, [language, send, taskListId]);
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100">
+    <div className="min-h-screen bg-ink-950 text-paper">
       {/* Header */}
-      <header className="border-b border-gray-800 bg-gray-900/80 backdrop-blur-sm sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-14">
-            <div className="flex items-center gap-3">
-              <Radio size={20} className="text-primary-400" />
-              <h1 className="text-lg font-bold text-gray-100">
+      <header className="sticky top-0 z-50 border-b border-line bg-ink-950">
+        <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <span className="grid h-7 w-7 place-items-center rounded-md border border-primary-500/40 bg-primary-500/10 font-display text-[13px] font-bold text-primary-300">
+              A/
+            </span>
+            <div className="leading-tight">
+              <h1 className="font-display text-[15px] font-semibold tracking-tight text-paper">
                 AI Planner
               </h1>
-              <span className="text-xs text-gray-500 bg-gray-800 px-2 py-0.5 rounded-full hidden sm:inline">
-                LangChain
-              </span>
+              <span className="label-micro">LangChain · 0.1</span>
             </div>
+          </div>
 
-            {/* Language + connection status */}
-            <div className="flex items-center gap-3">
-              <div
-                className="flex items-center gap-0.5 rounded-lg bg-gray-800 p-0.5 border border-gray-700/30"
-                aria-label={t("app.language")}
-                role="group"
-              >
-                {(["pl", "en"] as const).map((code) => (
-                  <button
-                    key={code}
-                    onClick={() => setLanguage(code)}
-                    aria-pressed={language === code}
-                    className={clsx(
-                      "px-2 py-1 rounded-md text-xs font-semibold uppercase transition-colors",
-                      language === code
-                        ? "bg-primary-600 text-white"
-                        : "text-gray-400 hover:text-gray-200"
-                    )}
-                  >
-                    {code}
-                  </button>
-                ))}
-              </div>
-              <button
-                onClick={isConnected ? disconnect : connect}
-                className={clsx(
-                  "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium transition-all",
-                  isConnected
-                    ? "bg-green-900/30 text-green-400 border border-green-700/30 hover:bg-green-900/50"
-                    : "bg-gray-800 text-gray-400 border border-gray-700/30 hover:bg-gray-700/50"
-                )}
-              >
-                {isConnected ? (
-                  <>
-                    <Wifi size={14} />
-                    {t("app.connected")}
-                  </>
-                ) : (
-                  <>
-                    <WifiOff size={14} />
-                    {t("app.disconnected")}
-                  </>
-                )}
-              </button>
+          {/* Language + connection */}
+          <div className="flex items-center gap-3">
+            <div
+              className="flex items-center rounded-md border border-line bg-ink-900 p-0.5"
+              aria-label={t("app.language")}
+              role="group"
+            >
+              {(["pl", "en"] as const).map((code) => (
+                <button
+                  key={code}
+                  onClick={() => setLanguage(code)}
+                  aria-pressed={language === code}
+                  className={clsx(
+                    "rounded px-2 py-1 font-mono text-[10px] uppercase tracking-widest transition-colors",
+                    language === code
+                      ? "bg-primary-500 text-white"
+                      : "text-faint hover:text-paper"
+                  )}
+                >
+                  {code}
+                </button>
+              ))}
             </div>
+            <button
+              onClick={isConnected ? disconnect : connect}
+              aria-live="polite"
+              className="flex items-center gap-2 rounded-md px-2 py-1 font-mono text-[10px] uppercase tracking-widest text-muted transition-colors hover:text-paper"
+            >
+              <span
+                className={clsx(
+                  "h-1.5 w-1.5 rounded-full",
+                  isConnected ? "bg-acid" : "bg-faint"
+                )}
+              />
+              {isConnected ? t("app.connected") : t("app.disconnected")}
+            </button>
           </div>
         </div>
       </header>
 
       {/* Main content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <main className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Left column: Task list */}
-          <div className="lg:col-span-4 space-y-6">
+          <div className="lg:col-span-4">
             <TaskList taskUpdate={lastTaskUpdate} onStatsChange={handleStatsChange} />
           </div>
 
           {/* Center column: Audio + Transcript */}
-          <div className="lg:col-span-4 space-y-6">
+          <div className="space-y-8 lg:col-span-5">
             <AudioRecorder
               isConnected={isConnected}
               isListening={isListening}
@@ -201,7 +192,7 @@ export function App() {
           </div>
 
           {/* Right column: Dashboard + Config */}
-          <div className="lg:col-span-4 space-y-6">
+          <div className="space-y-8 lg:col-span-3">
             <LiveDashboard
               taskUpdate={lastTaskUpdate}
               progress={lastProgress}
@@ -217,13 +208,11 @@ export function App() {
       {/* Error toast */}
       {lastError && (
         <div className="fixed bottom-4 right-4 z-50 animate-slide-in">
-          <div className="bg-red-900/90 border border-red-700/50 rounded-xl p-4 shadow-2xl backdrop-blur-sm max-w-sm">
-            <p className="text-sm text-red-200 font-medium">
+          <div className="max-w-sm rounded-lg border border-coral/40 bg-ink-900 p-4">
+            <p className="font-mono text-[10px] uppercase tracking-widest text-coral">
               {lastError.code}
             </p>
-            <p className="text-xs text-red-300/70 mt-1">
-              {lastError.message}
-            </p>
+            <p className="mt-1 text-xs text-muted">{lastError.message}</p>
           </div>
         </div>
       )}

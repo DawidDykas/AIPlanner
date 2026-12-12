@@ -4,11 +4,25 @@
 
 @layer base {
   * {
-    @apply border-gray-800;
+    @apply border-line;
+  }
+
+  html {
+    color-scheme: dark;
   }
 
   body {
-    @apply bg-gray-950 text-gray-100 antialiased;
+    @apply bg-ink-950 text-paper antialiased;
+    font-feature-settings: "ss01" on, "cv02" on;
+  }
+
+  ::selection {
+    @apply bg-primary-500/35 text-paper;
+  }
+
+  :focus-visible {
+    outline: 2px solid theme("colors.primary.400");
+    outline-offset: 2px;
   }
 
   /* Custom scrollbar */
@@ -22,45 +36,48 @@
   }
 
   ::-webkit-scrollbar-thumb {
-    @apply bg-gray-700 rounded-full;
+    @apply bg-ink-600 rounded-full;
   }
 
   ::-webkit-scrollbar-thumb:hover {
-    @apply bg-gray-600;
+    @apply bg-ink-600/80;
   }
 }
 
 @layer components {
-  /* Animation utilities */
+  /* Small uppercase technical label. */
+  .label-micro {
+    @apply font-mono text-[10px] uppercase tracking-[0.16em] text-faint;
+  }
+
   .animate-check-bounce {
-    animation: check-bounce 0.5s ease-in-out;
+    animation: check-bounce 0.22s ease-out;
   }
 
   .animate-fade-in {
-    animation: fade-in 0.3s ease-in;
+    animation: fade-in 0.18s ease-out;
   }
 
   .animate-slide-in {
-    animation: slide-in 0.3s ease-out;
+    animation: slide-in 0.18s ease-out;
   }
 }
 
 @keyframes check-bounce {
   0% {
-    transform: scale(0);
-  }
-  50% {
-    transform: scale(1.2);
+    transform: scale(0.92);
+    opacity: 0.4;
   }
   100% {
     transform: scale(1);
+    opacity: 1;
   }
 }
 
 @keyframes fade-in {
   0% {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(4px);
   }
   100% {
     opacity: 1;
@@ -71,7 +88,7 @@
 @keyframes slide-in {
   0% {
     opacity: 0;
-    transform: translateX(-20px);
+    transform: translateX(-6px);
   }
   100% {
     opacity: 1;
