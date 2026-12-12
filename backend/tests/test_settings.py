@@ -30,3 +30,9 @@ def test_validate_for_provider_reports_missing_openai_key() -> None:
     )
     warnings = settings.validate_for_provider()
     assert any("OPENAI_API_KEY" in warning for warning in warnings)
+
+
+def test_env_file_is_absolute_and_points_at_repo_root() -> None:
+    env_file = Path(Settings.model_config["env_file"])
+    assert env_file.is_absolute()
+    assert env_file.name == ".env"

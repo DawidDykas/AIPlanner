@@ -15,6 +15,10 @@ from typing import Literal
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
+# Repository root, independent of the current working directory. The project
+# keeps a single .env at the root (docker compose and `cd backend` both work).
+PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
 
 class LLMProvider(str, Enum):
     """Supported LLM providers."""
@@ -136,7 +140,7 @@ class Settings(BaseSettings):
         return Path("./data")
 
     model_config = {
-        "env_file": ".env",
+        "env_file": str(PROJECT_ROOT / ".env"),
         "env_file_encoding": "utf-8",
         "case_sensitive": False,
     }
