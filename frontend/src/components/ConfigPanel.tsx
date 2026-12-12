@@ -103,7 +103,10 @@ export function ConfigPanel() {
             {config?.available_providers.map((provider) => (
               <button
                 key={provider}
-                onClick={() => setSelectedProvider(provider)}
+                onClick={() => {
+                  setSelectedProvider(provider);
+                  setCustomModel("");
+                }}
                 className={clsx(
                   "px-3 py-2 rounded-lg text-sm font-medium transition-all border",
                   selectedProvider === provider

@@ -60,7 +60,7 @@ class WhisperService:
         self._faster_whisper_model = None
 
         logger.info(
-            "WhisterService initialized",
+            "WhisperService initialized",
             extra={"provider": self._provider},
         )
 
