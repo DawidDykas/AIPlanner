@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { Task, WSTaskUpdate } from "@/types";
 
-import { applyTaskUpdate } from "./tasks";
+import { applyTaskUpdate, countTaskStats } from "./tasks";
 
 function makeTask(overrides: Partial<Task> = {}): Task {
   return {
@@ -74,5 +74,20 @@ describe("applyTaskUpdate", () => {
     const once = applyTaskUpdate(tasks, makeUpdate(), NOW);
     const twice = applyTaskUpdate(once, makeUpdate(), NOW);
     expect(twice[0]?.completed_at).toBe(once[0]?.completed_at);
+  });
+});
+
+describe("countTaskStats", () => {
+  it("counts total and completed tasks", () => {
+    const tasks = [
+      makeTask({ id: "1", status: "completed" }),
+      makeTask({ id: "2", status: "pending" }),
+      makeTask({ id: "3", status: "completed" }),
+    ];
+    expect(countTaskStats(tasks)).toEqual({ total: 3, completed: 2 });
+  });
+
+  it("returns zeros for an empty list", () => {
+    expect(countTaskStats([])).toEqual({ total: 0, completed: 0 });
   });
 });

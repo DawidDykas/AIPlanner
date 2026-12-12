@@ -1,5 +1,21 @@
 import type { Task, WSTaskUpdate } from "@/types";
 
+export interface TaskStats {
+  total: number;
+  completed: number;
+}
+
+/** Single source of truth for dashboard counters. */
+export function countTaskStats(tasks: Task[]): TaskStats {
+  let completed = 0;
+  for (const task of tasks) {
+    if (task.status === "completed") {
+      completed += 1;
+    }
+  }
+  return { total: tasks.length, completed };
+}
+
 /**
  * Applies a real-time task update coming from the WebSocket to the task list.
  *

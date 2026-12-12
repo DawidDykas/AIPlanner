@@ -12,7 +12,7 @@ import { useState, useCallback, useEffect } from "react";
 import { Plus, ListChecks } from "lucide-react";
 import { TaskItem } from "./TaskItem";
 import type { Task, TaskStatus, WSTaskUpdate } from "@/types";
-import { applyTaskUpdate } from "@/lib/tasks";
+import { applyTaskUpdate, countTaskStats } from "@/lib/tasks";
 import {
   fetchTasks,
   createTask,
@@ -23,9 +23,11 @@ import {
 interface TaskListProps {
   /** Latest task update pushed over the WebSocket, if any. */
   taskUpdate: WSTaskUpdate | null;
+  /** Reports derived counters so the dashboard stays in sync with the list. */
+  onStatsChange?: (stats: { total: number; completed: number }) => void;
 }
 
-export function TaskList({ taskUpdate }: TaskListProps) {
+export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskDescription, setNewTaskDescription] = useState("");
@@ -132,8 +134,13 @@ export function TaskList({ taskUpdate }: TaskListProps) {
   }, [taskUpdate]);
 
   // Stats
-  const completedCount = tasks.filter((t) => t.status === "completed").length;
-  const progress = tasks.length > 0 ? (completedCount / tasks.length) * 100 : 0;
+  const stats = countTaskStats(tasks);
+  const completedCount = stats.completed;
+  const progress = stats.total > 0 ? (stats.completed / stats.total) * 100 : 0;
+
+  useEffect(() => {
+    onStatsChange?.({ total: stats.total, completed: stats.completed });
+  }, [stats.total, stats.completed, onStatsChange]);
 
   return (
     <div className="flex flex-col h-full">

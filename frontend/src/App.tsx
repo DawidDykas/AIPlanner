@@ -29,8 +29,10 @@ export function App() {
   const [taskListId] = useState<string>(() => createId());
   // Same-origin WS URL, routed through the Vite/proxy to the backend.
   const wsUrl = useMemo(() => buildWebSocketUrl(window.location), []);
-  const [totalTasks] = useState(0);
-  const [completedTasks, setCompletedTasks] = useState(0);
+  const [taskStats, setTaskStats] = useState<{ total: number; completed: number }>({
+    total: 0,
+    completed: 0,
+  });
 
   // Handle WebSocket messages
   const handleTranscript = useCallback((msg: WSTranscript) => {
@@ -39,10 +41,14 @@ export function App() {
 
   const handleTaskUpdate = useCallback((msg: WSTaskUpdate) => {
     console.log("Task update:", msg.task_id, msg.status);
-    if (msg.status === "completed") {
-      setCompletedTasks((prev) => prev + 1);
-    }
   }, []);
+
+  const handleStatsChange = useCallback(
+    (stats: { total: number; completed: number }) => {
+      setTaskStats(stats);
+    },
+    []
+  );
 
   const handleProgress = useCallback((msg: WSAnalysisProgress) => {
     console.log("Progress:", msg.stage, msg.message);
@@ -141,7 +147,7 @@ export function App() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left column: Task list */}
           <div className="lg:col-span-4 space-y-6">
-            <TaskList taskUpdate={lastTaskUpdate} />
+            <TaskList taskUpdate={lastTaskUpdate} onStatsChange={handleStatsChange} />
           </div>
 
           {/* Center column: Audio + Transcript */}
@@ -166,8 +172,8 @@ export function App() {
               taskUpdate={lastTaskUpdate}
               progress={lastProgress}
               isListening={isListening}
-              totalTasks={totalTasks}
-              completedTasks={completedTasks}
+              totalTasks={taskStats.total}
+              completedTasks={taskStats.completed}
             />
             <ConfigPanel />
           </div>
