@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*pytest*
+.ruff_cache/
+
+# Local data / databases
+data/
+*.db
+*.sqlite*
+
+# Dev tooling
+.coverage
+htmlcov/
+.mypy_cache/
+
+# Environment files must never be baked into the image
+.env
+.env.*

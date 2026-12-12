@@ -1,0 +1,20 @@
+# Ruff configuration for the AI Planner backend.
+# Run: ruff check .   (autofix: ruff check --fix .)
+
+target-version = "py311"
+line-length = 100
+
+[lint]
+select = [
+    "E",   # pycodestyle errors
+    "F",   # pyflakes
+    "I",   # isort (import ordering)
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+]
+ignore = [
+    "B008",  # FastAPI Depends() in defaults is idiomatic
+]
+
+[lint.isort]
+known-first-party = ["config", "database", "routers", "schemas", "services"]
