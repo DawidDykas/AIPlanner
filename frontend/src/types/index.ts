@@ -55,6 +55,19 @@ export interface TaskReorderRequest {
   items: TaskReorderItem[];
 }
 
+// ===== Profiles =====
+
+export interface TaskProfile {
+  id: string;
+  name: string;
+  task_count: number;
+  created_at: string;
+}
+
+export interface ProfileListResponse {
+  profiles: TaskProfile[];
+}
+
 // ===== LLM Config Types =====
 
 export type LLMProvider = "openai" | "opencode";

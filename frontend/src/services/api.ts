@@ -9,6 +9,8 @@ import type {
   TaskCreate,
   TaskCreateResponse,
   TaskListResponse,
+  TaskProfile,
+  ProfileListResponse,
   TaskReorderRequest,
   TaskUpdate,
   LLMConfig,
@@ -137,8 +139,32 @@ export async function reorderTasks(
   });
 }
 
-// ===== Config API =====
+// ===== Profiles API =====
 
+/** List saved task-list snapshots. */
+export async function fetchProfiles(): Promise<ProfileListResponse> {
+  return apiFetch<ProfileListResponse>("/profiles");
+}
+
+/** Snapshot the current task list under a name. */
+export async function createProfile(name: string): Promise<TaskProfile> {
+  return apiFetch<TaskProfile>("/profiles", {
+    method: "POST",
+    body: JSON.stringify({ name }),
+  });
+}
+
+/** Replace the task list with a saved profile. */
+export async function resetProfile(id: string): Promise<TaskListResponse> {
+  return apiFetch<TaskListResponse>(`/profiles/${id}/reset`, { method: "POST" });
+}
+
+/** Delete a saved profile. */
+export async function deleteProfile(id: string): Promise<void> {
+  return apiFetch<void>(`/profiles/${id}`, { method: "DELETE" });
+}
+
+// ===== Config API =====
 /**
  * Fetch current LLM configuration.
  *

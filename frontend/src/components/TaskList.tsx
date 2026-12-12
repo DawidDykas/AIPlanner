@@ -11,6 +11,7 @@
 import { useState, useCallback, useEffect } from "react";
 import { Plus, ListChecks } from "lucide-react";
 import { TaskItem } from "./TaskItem";
+import { ProfilesPanel } from "./ProfilesPanel";
 import type { Task, TaskStatus, WSTaskUpdate } from "@/types";
 import { applyTaskUpdate, countTaskStats } from "@/lib/tasks";
 import { useLanguage } from "@/lib/language";
@@ -34,6 +35,7 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskDescription, setNewTaskDescription] = useState("");
   const [isAdding, setIsAdding] = useState(false);
+  const [showProfiles, setShowProfiles] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -156,14 +158,25 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
             </span>
           </p>
         </div>
-        <button
-          onClick={() => setIsAdding(true)}
-          className="flex items-center gap-1 pb-0.5 font-mono text-[10px] uppercase tracking-widest text-primary-300 transition-colors hover:text-primary-200"
-        >
-          <Plus size={12} />
-          {t("taskList.add")}
-        </button>
+        <div className="flex items-center gap-3 pb-0.5">
+          <button
+            onClick={() => setShowProfiles((value) => !value)}
+            aria-expanded={showProfiles}
+            className="font-mono text-[10px] uppercase tracking-widest text-muted transition-colors hover:text-paper"
+          >
+            {t("profiles.title")}
+          </button>
+          <button
+            onClick={() => setIsAdding(true)}
+            className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-widest text-primary-300 transition-colors hover:text-primary-200"
+          >
+            <Plus size={12} />
+            {t("taskList.add")}
+          </button>
+        </div>
       </div>
+
+      {showProfiles && <ProfilesPanel onReset={loadTasks} />}
 
       {/* Progress */}
       {tasks.length > 0 && (
