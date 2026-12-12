@@ -9,6 +9,7 @@ import { useCallback, useState } from "react";
 import { Wifi, WifiOff, Radio } from "lucide-react";
 import { clsx } from "clsx";
 import { useWebSocket } from "@/hooks/useWebSocket";
+import { createId } from "@/lib/id";
 import { TaskList } from "@/components/TaskList";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { TranscriptView } from "@/components/TranscriptView";
@@ -22,10 +23,9 @@ import type {
   WSStatus,
 } from "@/types";
 
-// Default task list ID (in a real app, this would come from navigation/state)
-const DEFAULT_TASK_LIST_ID = "default-list";
-
 export function App() {
+  // Stable per-tab session identifier. The backend validates this as a UUID.
+  const [taskListId] = useState<string>(() => createId());
   const [totalTasks] = useState(0);
   const [completedTasks, setCompletedTasks] = useState(0);
 
@@ -83,9 +83,9 @@ export function App() {
   const handleStartListening = useCallback(() => {
     send({
       type: "start_listening",
-      task_list_id: DEFAULT_TASK_LIST_ID,
+      task_list_id: taskListId,
     });
-  }, [send]);
+  }, [send, taskListId]);
 
   const handleStopListening = useCallback(() => {
     send({ type: "stop_listening" });
@@ -154,7 +154,7 @@ export function App() {
               send={send}
               onStartListening={handleStartListening}
               onStopListening={handleStopListening}
-              taskListId={DEFAULT_TASK_LIST_ID}
+              taskListId={taskListId}
             />
             <TranscriptView
               transcript={lastTranscript}

@@ -68,6 +68,9 @@ jobs:
       - name: Type-check and build
         run: npm run build
 
+      - name: Run tests
+        run: npm test
+
   docker:
     name: Docker images build
     runs-on: ubuntu-latest
