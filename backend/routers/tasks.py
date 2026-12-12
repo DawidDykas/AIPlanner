@@ -80,7 +80,7 @@ async def create_task(data: TaskCreate) -> TaskCreateResponse:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(e),
-        )
+        ) from e
 
 
 @router.get(

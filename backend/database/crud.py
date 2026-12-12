@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 from uuid import UUID
 
-from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 from database.connection import get_session
 from database.models import Task
@@ -42,7 +40,7 @@ async def create_task(data: TaskCreate) -> Task:
         return task
 
 
-async def get_task(task_id: UUID) -> Optional[Task]:
+async def get_task(task_id: UUID) -> Task | None:
     """Retrieve a single task by ID.
 
     Args:
@@ -71,7 +69,7 @@ async def get_all_tasks() -> list[Task]:
         return list(result.scalars().all())
 
 
-async def update_task(task_id: UUID, data: TaskUpdate) -> Optional[Task]:
+async def update_task(task_id: UUID, data: TaskUpdate) -> Task | None:
     """Update an existing task with partial data.
 
     Args:
@@ -93,12 +91,12 @@ async def update_task(task_id: UUID, data: TaskUpdate) -> Optional[Task]:
 
         # Auto-set completed_at when status changes to completed
         if update_data.get("status") == TaskStatus.COMPLETED.value:
-            task.completed_at = datetime.now(timezone.utc)
+            task.completed_at = datetime.now(UTC)
 
         for field, value in update_data.items():
             setattr(task, field, value)
 
-        task.updated_at = datetime.now(timezone.utc)
+        task.updated_at = datetime.now(UTC)
         await session.flush()
         await session.refresh(task)
         return task
@@ -111,7 +109,7 @@ async def update_task_by_llm(
     summary: str,
     llm_response: str,
     confidence: float,
-) -> Optional[Task]:
+) -> Task | None:
     """Update task fields from LangChain analysis result.
 
     This is the primary method used by the LLM pipeline to mark tasks complete.
@@ -135,10 +133,10 @@ async def update_task_by_llm(
         task.summary = summary
         task.llm_response = llm_response
         task.confidence = confidence
-        task.updated_at = datetime.now(timezone.utc)
+        task.updated_at = datetime.now(UTC)
 
         if status == TaskStatus.COMPLETED.value:
-            task.completed_at = datetime.now(timezone.utc)
+            task.completed_at = datetime.now(UTC)
 
         await session.flush()
         await session.refresh(task)
@@ -176,7 +174,7 @@ async def reorder_tasks(task_ids: list[UUID]) -> list[Task]:
             task = await session.get(Task, str(task_id))
             if task:
                 task.order = idx
-                task.updated_at = datetime.now(timezone.utc)
+                task.updated_at = datetime.now(UTC)
 
         result = await session.execute(
             select(Task).order_by(Task.order.asc(), Task.created_at.asc())

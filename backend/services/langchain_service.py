@@ -13,10 +13,9 @@ from __future__ import annotations
 
 import json
 import logging
-from dataclasses import dataclass, field
-from typing import Any, Optional
+from dataclasses import dataclass
+from typing import Any
 
-from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 
@@ -133,7 +132,7 @@ class LangChainService:
     Manages LLM provider switching and prompt execution.
     """
 
-    def __init__(self, settings: Optional[Settings] = None) -> None:
+    def __init__(self, settings: Settings | None = None) -> None:
         """Initialize LangChain service.
 
         Args:
@@ -188,7 +187,7 @@ class LangChainService:
             return self._settings.openai_model
         return self._settings.ollama_model
 
-    def switch_provider(self, provider: str, model: Optional[str] = None) -> None:
+    def switch_provider(self, provider: str, model: str | None = None) -> None:
         """Switch the LLM provider at runtime.
 
         Args:

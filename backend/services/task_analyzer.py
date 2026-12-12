@@ -12,13 +12,13 @@ This service coordinates the full pipeline:
 from __future__ import annotations
 
 import logging
-from typing import Any, Optional
+from typing import Any
 from uuid import UUID
 
 from config import Settings, get_settings
 from database import crud
 from schemas.task import TaskStatus
-from services.langchain_service import AnalysisResult, LangChainService
+from services.langchain_service import LangChainService
 from services.whisper_service import TranscriptionResult, WhisperService
 
 logger = logging.getLogger(__name__)
@@ -30,7 +30,7 @@ class TaskAnalyzer:
     This is the core service that ties Whisper and LangChain together.
     """
 
-    def __init__(self, settings: Optional[Settings] = None) -> None:
+    def __init__(self, settings: Settings | None = None) -> None:
         """Initialize the task analyzer.
 
         Args:

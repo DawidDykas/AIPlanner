@@ -56,7 +56,6 @@ async def update_llm_config(data: LLMConfigUpdate) -> LLMConfigResponse:
     Raises:
         400: Invalid provider
     """
-    from services.task_analyzer import TaskAnalyzer
 
     if data.provider not in ("openai", "ollama"):
         raise HTTPException(
@@ -73,9 +72,6 @@ async def update_llm_config(data: LLMConfigUpdate) -> LLMConfigResponse:
             settings.openai_model = data.model  # type: ignore
         else:
             settings.ollama_model = data.model  # type: ignore
-
-    # Force LLM recreation
-    settings_dict = settings.model_dump()
 
     return LLMConfigResponse(
         provider=settings.llm_provider,

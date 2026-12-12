@@ -7,13 +7,12 @@ Supports OpenAI and Ollama as LLM providers, OpenAI Whisper and faster-whisper f
 
 from __future__ import annotations
 
-import os
 from enum import Enum
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field
 from pydantic_settings import BaseSettings
 
 

@@ -21,8 +21,8 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-from datetime import datetime, timezone
-from typing import Any, Optional
+from datetime import UTC, datetime
+from typing import Any
 from uuid import UUID
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -53,7 +53,7 @@ class ConnectionManager:
         """
         await websocket.accept()
         self._active_connections[websocket] = {
-            "connected_at": datetime.now(timezone.utc),
+            "connected_at": datetime.now(UTC),
             "task_list_id": None,
             "listening": False,
         }
@@ -74,7 +74,7 @@ class ConnectionManager:
             extra={"total_connections": len(self._active_connections)},
         )
 
-    def get_session(self, websocket: WebSocket) -> Optional[dict[str, Any]]:
+    def get_session(self, websocket: WebSocket) -> dict[str, Any] | None:
         """Get session data for a connection.
 
         Args:
@@ -333,7 +333,6 @@ async def _process_audio_chunk(
             )
 
             transcript = result["transcript"]
-            analysis = result["analysis"]
             task_updates = result["task_updates"]
 
             # Send transcript

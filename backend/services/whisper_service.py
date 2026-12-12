@@ -16,7 +16,6 @@ import logging
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Optional
 
 from config import Settings, get_settings
 
@@ -49,7 +48,7 @@ class WhisperService:
     All public methods are async for non-blocking operation.
     """
 
-    def __init__(self, settings: Optional[Settings] = None) -> None:
+    def __init__(self, settings: Settings | None = None) -> None:
         """Initialize Whisper service with the configured provider.
 
         Args:

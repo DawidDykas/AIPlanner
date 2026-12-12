@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
-from typing import Optional
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from pydantic import BaseModel, Field
 
@@ -63,22 +62,22 @@ class TaskUpdate(BaseModel):
         order: int          - New sort order
     """
 
-    title: Optional[str] = Field(
+    title: str | None = Field(
         default=None,
         min_length=1,
         max_length=500,
         description="New task title",
     )
-    description: Optional[str] = Field(
+    description: str | None = Field(
         default=None,
         max_length=2000,
         description="New description",
     )
-    status: Optional[TaskStatus] = Field(
+    status: TaskStatus | None = Field(
         default=None,
         description="New task status",
     )
-    order: Optional[int] = Field(
+    order: int | None = Field(
         default=None,
         ge=0,
         description="New sort order",
@@ -140,10 +139,10 @@ class TaskResponse(BaseModel):
     order: int
     summary: str = ""
     llm_response: str = ""
-    confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    confidence: float | None = Field(default=None, ge=0.0, le=1.0)
     created_at: datetime
     updated_at: datetime
-    completed_at: Optional[datetime] = None
+    completed_at: datetime | None = None
 
     model_config = {"from_attributes": True}
 
@@ -210,7 +209,7 @@ class LLMConfigUpdate(BaseModel):
         description="LLM provider: 'openai' or 'ollama'",
         examples=["openai"],
     )
-    model: Optional[str] = Field(
+    model: str | None = Field(
         default=None,
         description="Model name (uses provider default if not specified)",
         examples=["gpt-4o"],

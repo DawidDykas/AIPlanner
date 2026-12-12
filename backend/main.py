@@ -12,8 +12,8 @@ from __future__ import annotations
 
 import logging
 import sys
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import AsyncGenerator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -83,7 +83,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     if config_warnings:
         for warning in config_warnings:
             logger.warning(f"CONFIG WARNING: {warning}")
-        if settings_check.llm_provider == "openai" and settings_check.whisper_provider == "openai" and not settings_check.openai_api_key:
+        both_openai = (
+            settings_check.llm_provider == "openai"
+            and settings_check.whisper_provider == "openai"
+        )
+        if both_openai and not settings_check.openai_api_key:
             logger.error(
                 "CRITICAL: No OPENAI_API_KEY set and both providers require it. "
                 "Set OPENAI_API_KEY in .env or switch to Ollama + faster-whisper. "
@@ -138,8 +142,8 @@ def create_app() -> FastAPI:
     )
 
     # Register routers
-    from routers.tasks import router as tasks_router
     from routers.config import router as config_router
+    from routers.tasks import router as tasks_router
     from routers.websocket import router as ws_router
 
     app.include_router(tasks_router)
