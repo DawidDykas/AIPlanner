@@ -99,13 +99,25 @@ def test_pipeline_reuses_one_analyzer_and_completes_task(client: TestClient) -> 
             )
             messages = _collect_until_complete(ws)
             types = [m["type"] for m in messages]
+            stages = [m.get("stage") for m in messages]
+            assert types[0] == "analysis_progress"
+            assert stages[0] == "transcribing"
             assert "transcript" in types
             updates = [m for m in messages if m["type"] == "task_update"]
             if index == 0:
                 assert len(updates) == 1
                 assert updates[0]["task_id"] == task_id
+                # Transcript must be emitted before the LLM stage starts, and
+                # the LLM stage before the task update.
+                transcript_at = types.index("transcript")
+                analyzing_at = stages.index("analyzing")
+                update_at = types.index("task_update")
+                assert transcript_at < analyzing_at < update_at
             else:
+                # No active tasks left: transcript is still emitted, but the
+                # LLM analysis stage is skipped entirely.
                 assert updates == []
+                assert "analyzing" not in stages
 
     calls = client._transcribe_calls  # type: ignore[attr-defined]
     assert calls["transcribe"] == 2

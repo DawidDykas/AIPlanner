@@ -301,6 +301,7 @@ async def _process_audio_chunk(
         timestamp: Audio timestamp in seconds
     """
     from services.task_analyzer import TaskAnalyzer
+    from services.whisper_service import TranscriptionResult
 
     analyzer: TaskAnalyzer = websocket.app.state.analyzer
 
@@ -326,31 +327,32 @@ async def _process_audio_chunk(
                 "progress": 0.2,
             })
 
+            async def send_transcript(transcript_result: TranscriptionResult) -> None:
+                await _send_json(websocket, {
+                    "type": "transcript",
+                    "text": transcript_result.text,
+                    "timestamp": timestamp,
+                    "confidence": transcript_result.confidence,
+                    "language": transcript_result.language,
+                })
+
+            async def send_analyzing() -> None:
+                await _send_json(websocket, {
+                    "type": "analysis_progress",
+                    "stage": "analyzing",
+                    "message": "Analyzing with LLM...",
+                    "progress": 0.6,
+                })
+
             result = await analyzer.process_audio_chunk(
                 audio_b64=audio_b64,
                 task_list_id=UUID(task_list_id),
                 mime_type="audio/webm",
+                on_transcript=send_transcript,
+                on_analysis_start=send_analyzing,
             )
 
-            transcript = result["transcript"]
             task_updates = result["task_updates"]
-
-            # Send transcript
-            await _send_json(websocket, {
-                "type": "transcript",
-                "text": transcript.text,
-                "timestamp": timestamp,
-                "confidence": transcript.confidence,
-                "language": transcript.language,
-            })
-
-            # Notify: analyzing
-            await _send_json(websocket, {
-                "type": "analysis_progress",
-                "stage": "analyzing",
-                "message": "Analyzing with LLM...",
-                "progress": 0.6,
-            })
 
             # Send task updates
             for update in task_updates:

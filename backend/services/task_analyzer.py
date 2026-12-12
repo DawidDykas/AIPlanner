@@ -12,6 +12,7 @@ This service coordinates the full pipeline:
 from __future__ import annotations
 
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Any
 from uuid import UUID
 
@@ -22,6 +23,9 @@ from services.langchain_service import LangChainService
 from services.whisper_service import TranscriptionResult, WhisperService
 
 logger = logging.getLogger(__name__)
+
+TranscriptCallback = Callable[[TranscriptionResult], Awaitable[None]]
+ProgressCallback = Callable[[], Awaitable[None]]
 
 
 class TaskAnalyzer:
@@ -53,6 +57,8 @@ class TaskAnalyzer:
         task_list_id: UUID,
         *,
         mime_type: str = "audio/webm",
+        on_transcript: TranscriptCallback | None = None,
+        on_analysis_start: ProgressCallback | None = None,
     ) -> dict[str, Any]:
         """Process a single audio chunk through the full pipeline.
 
@@ -62,6 +68,9 @@ class TaskAnalyzer:
             audio_b64: Base64-encoded audio data
             task_list_id: UUID of the task list to analyze against
             mime_type: Audio MIME type (default: audio/webm)
+            on_transcript: Optional callback fired as soon as transcription is
+                ready, so the client can display it before LLM analysis.
+            on_analysis_start: Optional callback fired right before the LLM call.
 
         Returns:
             Dictionary with keys:
@@ -96,6 +105,10 @@ class TaskAnalyzer:
             raise RuntimeError(f"Transcription failed: {e}") from e
 
         # Skip analysis if transcription is empty or too short
+        # Emit the transcript as soon as it is available, before any LLM work.
+        if on_transcript is not None:
+            await on_transcript(transcript)
+
         if len(transcript.text.strip()) < 5:
             logger.info("Transcription too short, skipping analysis")
             return {
@@ -126,6 +139,8 @@ class TaskAnalyzer:
         ]
 
         # Step 3: Analyze with LangChain
+        if on_analysis_start is not None:
+            await on_analysis_start()
         try:
             analysis = await self._langchain.analyze_transcription(
                 transcription=transcript.text,
