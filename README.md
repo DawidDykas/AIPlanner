@@ -151,6 +151,8 @@ git config core.hooksPath githooks
 
 `task_list_id` to **UUID sesji**, nie encja w bazie — projekt ma jedną globalną
 listę tasków. Sesję trzeba otworzyć przez `start_listening` przed wysłaniem audio.
+W `audio_chunk` pole jest przyjmowane dla zgodności, ale źródłem prawdy jest ID
+sesji z `start_listening`.
 
 **Client → Server:**
 
@@ -158,7 +160,7 @@ listę tasków. Sesję trzeba otworzyć przez `start_listening` przed wysłaniem
 { "type": "start_listening", "task_list_id": "<uuid-v4>" }
 ```
 ```json
-{ "type": "audio_chunk", "data": "<base64_audio>", "timestamp": 12.5 }
+{ "type": "audio_chunk", "data": "<base64_audio>", "task_list_id": "<uuid>", "timestamp": 12.5 }
 ```
 ```json
 { "type": "stop_listening" }
