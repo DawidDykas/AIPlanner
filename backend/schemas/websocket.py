@@ -1,4 +1,8 @@
-"""Pydantic schemas for WebSocket message protocol."""
+"""Pydantic schemas for WebSocket message protocol.
+
+These are reference types for the protocol; the runtime router parses raw JSON
+so it can return granular error codes (INVALID_JSON, MISSING_TASK_LIST_ID, ...).
+"""
 
 from __future__ import annotations
 
@@ -102,7 +106,7 @@ class WSTranscript(BaseModel):
         language: str            - Detected language code
     """
 
-    type: str = "transcript"
+    type: Literal["transcript"] = "transcript"
     text: str
     timestamp: float
     confidence: float = Field(ge=0.0, le=1.0)
@@ -115,6 +119,7 @@ class WSTaskUpdate(BaseModel):
     Output:
         type: "task_update"
         task_id: UUID
+        title: str               - Task title
         status: str              - "pending" | "in_progress" | "completed" | "failed"
         summary: str             - LLM-generated short summary
         llm_response: str        - Full LLM response
@@ -122,9 +127,10 @@ class WSTaskUpdate(BaseModel):
         timestamp: float         - Audio timestamp when detected
     """
 
-    type: str = "task_update"
+    type: Literal["task_update"] = "task_update"
     task_id: UUID
-    status: str
+    title: str = ""
+    status: Literal["pending", "in_progress", "completed", "failed"]
     summary: str = ""
     llm_response: str = ""
     confidence: float = Field(default=0.0, ge=0.0, le=1.0)
@@ -141,8 +147,8 @@ class WSAnalysisProgress(BaseModel):
         progress: float          - 0.0 to 1.0
     """
 
-    type: str = "analysis_progress"
-    stage: str
+    type: Literal["analysis_progress"] = "analysis_progress"
+    stage: Literal["transcribing", "analyzing", "complete", "skipped"]
     message: str
     progress: float = Field(ge=0.0, le=1.0)
 
@@ -156,7 +162,7 @@ class WSError(BaseModel):
         code: str                - Machine-readable error code
     """
 
-    type: str = "error"
+    type: Literal["error"] = "error"
     message: str
     code: str
 
@@ -168,7 +174,7 @@ class WSPong(BaseModel):
         type: "pong"
     """
 
-    type: str = "pong"
+    type: Literal["pong"] = "pong"
 
 
 class WSStatus(BaseModel):
@@ -181,7 +187,7 @@ class WSStatus(BaseModel):
         active_tasks: int        - Number of pending/in_progress tasks
     """
 
-    type: str = "status"
+    type: Literal["status"] = "status"
     listening: bool
     task_list_id: UUID | None = None
     active_tasks: int = 0
