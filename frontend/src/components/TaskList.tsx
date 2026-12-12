@@ -11,7 +11,8 @@
 import { useState, useCallback, useEffect } from "react";
 import { Plus, ListChecks } from "lucide-react";
 import { TaskItem } from "./TaskItem";
-import type { Task, TaskStatus } from "@/types";
+import type { Task, TaskStatus, WSTaskUpdate } from "@/types";
+import { applyTaskUpdate } from "@/lib/tasks";
 import {
   fetchTasks,
   createTask,
@@ -19,7 +20,12 @@ import {
   updateTask,
 } from "@/services/api";
 
-export function TaskList() {
+interface TaskListProps {
+  /** Latest task update pushed over the WebSocket, if any. */
+  taskUpdate: WSTaskUpdate | null;
+}
+
+export function TaskList({ taskUpdate }: TaskListProps) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskDescription, setNewTaskDescription] = useState("");
@@ -119,34 +125,11 @@ export function TaskList() {
     [tasks]
   );
 
-  // WebSocket pushes task updates - this function is called from parent
-  const handleTaskUpdateFromWS = useCallback(
-    (taskId: string, status: TaskStatus, summary: string, llmResponse: string, confidence: number) => {
-      setTasks((prev) =>
-        prev.map((t) =>
-          t.id === taskId
-            ? {
-                ...t,
-                status,
-                summary,
-                llm_response: llmResponse,
-                confidence,
-                completed_at: status === "completed" ? new Date().toISOString() : t.completed_at,
-              }
-            : t
-        )
-      );
-    },
-    []
-  );
-
-  // Expose handler via window for parent component to call
+  // Real-time updates pushed over the WebSocket.
   useEffect(() => {
-    (window as unknown as Record<string, unknown>).__taskListUpdateHandler = handleTaskUpdateFromWS;
-    return () => {
-      delete (window as unknown as Record<string, unknown>).__taskListUpdateHandler;
-    };
-  }, [handleTaskUpdateFromWS]);
+    if (!taskUpdate) return;
+    setTasks((prev) => applyTaskUpdate(prev, taskUpdate));
+  }, [taskUpdate]);
 
   // Stats
   const completedCount = tasks.filter((t) => t.status === "completed").length;

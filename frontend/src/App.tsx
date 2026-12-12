@@ -42,11 +42,6 @@ export function App() {
     if (msg.status === "completed") {
       setCompletedTasks((prev) => prev + 1);
     }
-    // Notify TaskList component about the update
-    const handler = (window as unknown as Record<string, unknown>).__taskListUpdateHandler;
-    if (typeof handler === "function") {
-      handler(msg.task_id, msg.status, msg.summary, msg.llm_response, msg.confidence);
-    }
   }, []);
 
   const handleProgress = useCallback((msg: WSAnalysisProgress) => {
@@ -146,7 +141,7 @@ export function App() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left column: Task list */}
           <div className="lg:col-span-4 space-y-6">
-            <TaskList />
+            <TaskList taskUpdate={lastTaskUpdate} />
           </div>
 
           {/* Center column: Audio + Transcript */}
