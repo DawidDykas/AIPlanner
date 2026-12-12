@@ -101,7 +101,7 @@ class TaskAnalyzer:
                 },
             )
         except Exception as e:
-            logger.error(f"Transcription failed: {e}")
+            logger.error("Transcription failed: %s", e)
             raise RuntimeError(f"Transcription failed: {e}") from e
 
         # Skip analysis if transcription is empty or too short
@@ -147,7 +147,7 @@ class TaskAnalyzer:
                 tasks=task_dicts,
             )
         except Exception as e:
-            logger.error(f"LangChain analysis failed: {e}")
+            logger.error("LangChain analysis failed: %s", e)
             raise RuntimeError(f"LangChain analysis failed: {e}") from e
 
         # Step 4: Update database for completed tasks

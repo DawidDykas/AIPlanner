@@ -70,12 +70,6 @@ class Settings(BaseSettings):
     )
 
     # --- Application ---
-    audio_chunk_duration: int = Field(
-        default=5,
-        ge=1,
-        le=30,
-        description="Audio chunk duration in seconds for streaming",
-    )
     database_url: str = Field(
         default="sqlite+aiosqlite:///./data/aiplanner.db",
         description="Async database connection string",

@@ -200,7 +200,7 @@ class WhisperService:
         try:
             result = await asyncio.to_thread(_transcribe)
         except Exception as e:
-            logger.error(f"faster-whisper transcription failed: {e}")
+            logger.error("faster-whisper transcription failed: %s", e)
             raise RuntimeError(f"faster-whisper transcription failed: {e}") from e
 
         logger.info(
@@ -275,5 +275,5 @@ class WhisperService:
                 segments=segments,
             )
         except Exception as e:
-            logger.error(f"OpenAI transcription failed: {e}")
+            logger.error("OpenAI transcription failed: %s", e)
             raise RuntimeError(f"OpenAI transcription failed: {e}") from e

@@ -58,7 +58,20 @@ class ConnectionManager:
         """Run a coroutine as a tracked background task."""
         task = asyncio.create_task(coroutine)
         self._background_tasks.add(task)
-        task.add_done_callback(self._background_tasks.discard)
+        task.add_done_callback(self._on_task_done)
+
+    def _on_task_done(self, task: asyncio.Task[None]) -> None:
+        """Drop the task reference and log failures that would otherwise vanish."""
+        self._background_tasks.discard(task)
+        if task.cancelled():
+            return
+        error = task.exception()
+        if error is not None:
+            logger.error(
+                "Background task failed: %s",
+                error,
+                exc_info=(type(error), error, error.__traceback__),
+            )
 
     async def connect(self, websocket: WebSocket) -> None:
         """Accept and register a new WebSocket connection.
@@ -146,7 +159,7 @@ async def _send_json(websocket: WebSocket, data: dict[str, Any]) -> None:
     try:
         await websocket.send_text(json.dumps(data, default=str))
     except Exception as e:
-        logger.error(f"Failed to send WebSocket message: {e}")
+        logger.error("Failed to send WebSocket message: %s", e)
 
 
 @router.websocket("/ws")
@@ -243,7 +256,10 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     "task_list_id": session.get("task_list_id") if session else None,
                     "active_tasks": active_tasks,
                 })
-                logger.info("Listening stopped")
+                logger.info(
+                    "Listening stopped",
+                    extra={"task_list_id": session.get("task_list_id") if session else None},
+                )
                 continue
 
             # --- Audio Chunk ---
@@ -298,7 +314,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
         manager.disconnect(websocket)
         logger.info("WebSocket client disconnected normally")
     except Exception as e:
-        logger.error(f"WebSocket error: {e}")
+        logger.error("WebSocket error: %s", e)
         manager.disconnect(websocket)
 
 
@@ -326,8 +342,17 @@ async def _process_audio_chunk(
 
     lock = manager.get_processing_lock(task_list_id)
 
+    logger.debug(
+        "Processing audio chunk",
+        extra={"task_list_id": task_list_id, "bytes": len(audio_b64)},
+    )
+
     if lock.locked():
         # Skip this chunk if previous one is still processing
+        logger.warning(
+            "Skipping audio chunk; previous one still processing",
+            extra={"task_list_id": task_list_id},
+        )
         await _send_json(websocket, {
             "type": "analysis_progress",
             "stage": "skipped",
@@ -395,9 +420,9 @@ async def _process_audio_chunk(
             })
 
         except Exception as e:
-            logger.error(f"Audio processing failed: {e}")
+            logger.error("Audio processing failed: %s", e)
             await _send_json(websocket, {
                 "type": "error",
-                "message": f"Processing failed: {str(e)}",
+                "message": "Processing failed. Check server logs.",
                 "code": "PROCESSING_FAILED",
             })

@@ -315,7 +315,7 @@ class LangChainService:
             return result
 
         except Exception as e:
-            logger.error(f"LLM analysis failed: {e}")
+            logger.error("LLM analysis failed: %s", e)
             raise RuntimeError(f"LLM analysis failed: {e}") from e
 
     def _parse_llm_response(self, raw_output: str) -> dict[str, Any]:

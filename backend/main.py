@@ -68,9 +68,17 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     logger = logging.getLogger(__name__)
 
     logger.info("Starting AI Planner backend")
+    whisper_model = (
+        settings.faster_whisper_model
+        if settings.whisper_provider == "faster-whisper"
+        else settings.openai_whisper_model
+    )
     logger.info(
-        f"OpenAI model: {settings.openai_model} | "
-        f"Whisper model: {settings.openai_whisper_model}"
+        "LLM provider: %s | model: %s | Whisper: %s/%s",
+        settings.llm_provider,
+        settings.llm_model,
+        settings.whisper_provider,
+        whisper_model,
     )
 
     # Long-lived services: the Whisper model and LLM client are expensive to
@@ -88,7 +96,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     try:
         settings.validate_or_raise()
     except RuntimeError as exc:
-        logger.error(f"CONFIGURATION ERROR: {exc}")
+        logger.error("CONFIGURATION ERROR: %s", exc)
         raise
     logger.info("Configuration validated OK")
 
