@@ -13,6 +13,7 @@ from pathlib import Path
 
 # Isolate tests from any real database / provider configuration.
 _TEST_DB = Path(tempfile.gettempdir()) / "aiplanner_pytest.db"
+_TEST_DB.unlink(missing_ok=True)
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TEST_DB}"
 # Avoid touching network providers during tests; the health/smoke tests do not
 # exercise transcription or LLM calls.

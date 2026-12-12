@@ -73,6 +73,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
         f"Whisper Provider: {settings.whisper_provider}"
     )
 
+    # Long-lived services: the Whisper model and LLM client are expensive to
+    # build, so they are created once per process and shared by every
+    # WebSocket session (instead of per audio chunk).
+    from services.task_analyzer import TaskAnalyzer
+
+    app.state.analyzer = TaskAnalyzer(settings)
+
     # Create database tables
     settings.data_dir.mkdir(parents=True, exist_ok=True)
     await init_db()

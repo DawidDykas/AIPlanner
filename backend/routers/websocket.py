@@ -302,6 +302,8 @@ async def _process_audio_chunk(
     """
     from services.task_analyzer import TaskAnalyzer
 
+    analyzer: TaskAnalyzer = websocket.app.state.analyzer
+
     lock = manager.get_processing_lock(task_list_id)
 
     if lock.locked():
@@ -316,8 +318,6 @@ async def _process_audio_chunk(
 
     async with lock:
         try:
-            analyzer = TaskAnalyzer()
-
             # Notify: transcribing
             await _send_json(websocket, {
                 "type": "analysis_progress",
