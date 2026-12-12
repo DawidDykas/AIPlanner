@@ -17,14 +17,21 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+# libgomp1 is required by ctranslate2 (faster-whisper) at runtime.
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends libgomp1 && \
+    rm -rf /var/lib/apt/lists/*
+
 # Copy installed packages
 COPY --from=builder /install /usr/local
 
 # Copy application code
 COPY . .
 
-# Create data directory
-RUN mkdir -p /app/data
+# Model cache and data directories (mount volumes for persistence).
+ENV HF_HOME=/app/models \
+    PYTHONUNBUFFERED=1
+RUN mkdir -p /app/data /app/models
 
 # Expose port
 EXPOSE 8000

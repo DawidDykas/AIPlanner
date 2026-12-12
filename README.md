@@ -80,6 +80,10 @@ docker compose up --build
 Frontend: http://localhost:5173
 Backend API: http://localhost:8000/docs (Swagger)
 
+Porty można nadpisać, np. `BACKEND_PORT=8001 FRONTEND_PORT=5181 docker compose up`.
+Model Whispera jest cache'owany w wolumenie `whisper_models` (`/app/models`), więc
+pobiera się tylko raz.
+
 ### Development (bez Docker)
 
 **Backend:**
