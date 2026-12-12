@@ -30,3 +30,25 @@ def test_tasks_are_appended_in_order_when_order_is_omitted() -> None:
 
         tasks = client.get("/api/tasks").json()["tasks"]
         assert [task["order"] for task in tasks] == [0, 1, 2]
+
+
+def test_reorder_respects_explicit_order_values() -> None:
+    with TestClient(app) as client:
+        ids = {}
+        for title in ("A", "B", "C"):
+            ids[title] = client.post("/api/tasks", json={"title": title}).json()["id"]
+
+        response = client.post(
+            "/api/tasks/reorder",
+            json={
+                "items": [
+                    {"id": ids["C"], "order": 0},
+                    {"id": ids["A"], "order": 1},
+                    {"id": ids["B"], "order": 2},
+                ]
+            },
+        )
+        assert response.status_code == 200
+
+        tasks = client.get("/api/tasks").json()["tasks"]
+        assert [task["title"] for task in tasks] == ["C", "A", "B"]

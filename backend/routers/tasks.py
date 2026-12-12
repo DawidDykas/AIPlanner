@@ -183,7 +183,8 @@ async def reorder_tasks(data: TaskReorderRequest) -> TaskListResponse:
     Returns:
         TaskListResponse with reordered tasks
     """
-    task_ids = [item.id for item in data.items]
+    ordered_items = sorted(data.items, key=lambda item: item.order)
+    task_ids = [item.id for item in ordered_items]
     tasks = await crud.reorder_tasks(task_ids)
     return TaskListResponse(
         tasks=[TaskResponse.model_validate(t) for t in tasks],
