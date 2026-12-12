@@ -58,6 +58,9 @@ const pl = {
 
   "dashboard.title": "Live Dashboard",
   "dashboard.active": "Aktywne",
+  "dashboard.total": "taski",
+  "dashboard.done": "gotowe",
+  "dashboard.left": "zostalo",
   "dashboard.tasks": "{completed} / {total} taskow",
   "dashboard.completed": "{percent}% ukonczone",
   "dashboard.recent": "Ostatnie aktualizacje",
@@ -133,6 +136,9 @@ const en: Record<TranslationKey, string> = {
 
   "dashboard.title": "Live Dashboard",
   "dashboard.active": "Active",
+  "dashboard.total": "tasks",
+  "dashboard.done": "done",
+  "dashboard.left": "left",
   "dashboard.tasks": "{completed} / {total} tasks",
   "dashboard.completed": "{percent}% completed",
   "dashboard.recent": "Recent updates",

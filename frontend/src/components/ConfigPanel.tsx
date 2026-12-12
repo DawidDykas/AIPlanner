@@ -1,12 +1,18 @@
 /**
- * ConfigPanel - LLM provider and model configuration.
+ * ConfigPanel - collapsible LLM settings.
  *
- * The backend can analyse tasks with OpenAI or OpenCode inference; Whisper
- * transcription always runs locally. This panel switches provider and model.
+ * Kept low in the hierarchy: the session and transcript are the focus, not
+ * the provider form.
  */
 
 import { useState, useEffect } from "react";
-import { Settings, RefreshCw, AlertCircle } from "lucide-react";
+import {
+  Settings,
+  RefreshCw,
+  AlertCircle,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 import { clsx } from "clsx";
 import { fetchLLMConfig, updateLLMConfig } from "@/services/api";
 import { useLanguage } from "@/lib/language";
@@ -19,6 +25,7 @@ const PROVIDERS: Array<{ id: LLMProvider; label: string }> = [
 
 export function ConfigPanel() {
   const { t } = useLanguage();
+  const [open, setOpen] = useState(false);
   const [config, setConfig] = useState<LLMConfig | null>(null);
   const [provider, setProvider] = useState<LLMProvider>("openai");
   const [model, setModel] = useState("");
@@ -67,97 +74,115 @@ export function ConfigPanel() {
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="rounded-xl bg-gray-800/50 border border-gray-700/50 p-4">
-        <div className="text-center text-gray-500 text-sm">{t("config.loading")}</div>
-      </div>
-    );
-  }
-
   return (
-    <div className="rounded-xl bg-gray-800/50 border border-gray-700/50 p-4">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <Settings size={16} className="text-gray-400" />
-          <h3 className="text-sm font-medium text-gray-300">{t("config.title")}</h3>
-        </div>
-        <button
-          onClick={loadConfig}
-          className="text-gray-500 hover:text-gray-300 transition-colors"
-          aria-label={t("config.refresh")}
-        >
-          <RefreshCw size={14} />
-        </button>
-      </div>
+    <section>
+      <button
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between border-b border-line pb-2 text-left"
+      >
+        <span className="flex items-center gap-2">
+          <Settings size={12} className="text-faint" />
+          <span className="label-micro">{t("config.title")}</span>
+        </span>
+        <span className="flex items-center gap-2 font-mono text-[10px] text-faint">
+          {config ? `${config.provider} / ${config.model}` : ""}
+          {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
+        </span>
+      </button>
 
-      {/* Error/success messages */}
-      {error && (
-        <div className="mb-3 p-2 rounded-lg bg-red-900/30 border border-red-700/50 text-red-300 text-xs flex items-center gap-2">
-          <AlertCircle size={12} />
-          {error}
-        </div>
-      )}
-      {success && (
-        <div className="mb-3 p-2 rounded-lg bg-green-900/30 border border-green-700/50 text-green-300 text-xs">
-          {t("config.saved")}
-        </div>
-      )}
+      {open && (
+        <div className="animate-fade-in pt-3">
+          {isLoading ? (
+            <p className="font-mono text-[10px] uppercase tracking-widest text-faint">
+              {t("config.loading")}
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {error && (
+                <div className="flex items-start gap-2 border-l-2 border-coral bg-coral/5 px-2 py-1.5 text-[11px] text-coral">
+                  <AlertCircle size={12} className="mt-0.5 shrink-0" />
+                  {error}
+                </div>
+              )}
+              {success && (
+                <div className="border-l-2 border-acid bg-acid/5 px-2 py-1.5 text-[11px] text-acid">
+                  {t("config.saved")}
+                </div>
+              )}
 
-      <div className="space-y-3">
-        <div>
-          <label className="block text-xs text-gray-500 mb-1">{t("config.provider")}</label>
-          <div className="grid grid-cols-2 gap-2">
-            {PROVIDERS.map((item) => (
+              <div>
+                <label className="label-micro mb-1 block">
+                  {t("config.provider")}
+                </label>
+                <div className="grid grid-cols-2 gap-0.5 rounded-md border border-line bg-ink-900 p-0.5">
+                  {PROVIDERS.map((item) => (
+                    <button
+                      key={item.id}
+                      onClick={() => setProvider(item.id)}
+                      aria-pressed={provider === item.id}
+                      className={clsx(
+                        "rounded px-2 py-1.5 text-[11px] font-medium transition-colors",
+                        provider === item.id
+                          ? "bg-primary-500 text-white"
+                          : "text-muted hover:text-paper"
+                      )}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="label-micro mb-1 block">
+                  {t("config.model")}
+                </label>
+                <input
+                  type="text"
+                  value={model}
+                  onChange={(event) => setModel(event.target.value)}
+                  placeholder={
+                    provider === "opencode" ? "deepseek-v4.1-flash" : "gpt-4o"
+                  }
+                  className="w-full rounded-md border border-line bg-ink-850 px-2.5 py-2 font-mono text-[11px] text-paper placeholder-faint focus:border-primary-500 focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center justify-between">
+                <span className="truncate font-mono text-[10px] text-faint">
+                  {config
+                    ? t("config.current", {
+                        provider: config.provider,
+                        model: config.model,
+                      })
+                    : ""}
+                </span>
+                <button
+                  onClick={loadConfig}
+                  className="flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-faint transition-colors hover:text-paper"
+                  aria-label={t("config.refresh")}
+                >
+                  <RefreshCw size={10} />
+                </button>
+              </div>
+
               <button
-                key={item.id}
-                onClick={() => setProvider(item.id)}
+                onClick={handleSave}
+                disabled={isSaving}
                 className={clsx(
-                  "px-3 py-2 rounded-lg text-sm font-medium transition-all border",
-                  provider === item.id
-                    ? "bg-primary-600/20 border-primary-500/50 text-primary-300"
-                    : "bg-gray-900/30 border-gray-700/30 text-gray-400 hover:border-gray-600/50"
+                  "h-9 w-full rounded-md text-[11px] font-medium transition-colors",
+                  isSaving
+                    ? "cursor-not-allowed bg-ink-800 text-faint"
+                    : "bg-primary-500 text-white hover:bg-primary-600"
                 )}
               >
-                {item.label}
+                {isSaving ? t("config.saving") : t("config.save")}
               </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs text-gray-500 mb-1">{t("config.model")}</label>
-          <input
-            type="text"
-            value={model}
-            onChange={(event) => setModel(event.target.value)}
-            placeholder={provider === "opencode" ? "deepseek-v4.1-flash" : "gpt-4o"}
-            className="w-full bg-gray-900/50 border border-gray-600/50 rounded-lg px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-primary-500/50"
-          />
-        </div>
-
-        {config && (
-          <div className="p-2 rounded-lg bg-gray-900/30 text-xs text-gray-500">
-            <p>
-              {t("config.current", { provider: config.provider, model: config.model })}
-            </p>
-          </div>
-        )}
-
-        <button
-          onClick={handleSave}
-          disabled={isSaving}
-          className={clsx(
-            "w-full px-4 py-2 rounded-lg text-sm font-medium transition-colors",
-            isSaving
-              ? "bg-gray-700 text-gray-500 cursor-not-allowed"
-              : "bg-primary-600 hover:bg-primary-500 text-white"
+            </div>
           )}
-        >
-          {isSaving ? t("config.saving") : t("config.save")}
-        </button>
-      </div>
-    </div>
+        </div>
+      )}
+    </section>
   );
 }
