@@ -154,10 +154,15 @@ listę tasków. Sesję trzeba otworzyć przez `start_listening` przed wysłaniem
 W `audio_chunk` pole jest przyjmowane dla zgodności, ale źródłem prawdy jest ID
 sesji z `start_listening`.
 
+Pole `language` (`pl` albo `en`) wybiera język **UI oraz przetwarzania**: jest
+wymuszane w Whisperze i przekazywane do promptu LLM, więc transkrypcja,
+`summary` i `llm_response` są w tym samym języku. Zmiana języka w trakcie sesji
+wysyła ponownie `start_listening` z nową wartością.
+
 **Client → Server:**
 
 ```json
-{ "type": "start_listening", "task_list_id": "<uuid-v4>" }
+{ "type": "start_listening", "task_list_id": "<uuid-v4>", "language": "pl" }
 ```
 ```json
 { "type": "audio_chunk", "data": "<base64_audio>", "task_list_id": "<uuid>", "timestamp": 12.5 }
@@ -172,7 +177,7 @@ sesji z `start_listening`.
 **Server → Client:**
 
 ```json
-{ "type": "status", "listening": true, "task_list_id": "<uuid>", "active_tasks": 2 }
+{ "type": "status", "listening": true, "task_list_id": "<uuid>", "active_tasks": 2, "language": "pl" }
 ```
 ```json
 { "type": "analysis_progress", "stage": "transcribing", "message": "...", "progress": 0.2 }
@@ -197,8 +202,8 @@ sesji z `start_listening`.
 ```
 
 Kody błędów: `INVALID_JSON`, `UNKNOWN_MESSAGE_TYPE`, `MISSING_TASK_LIST_ID`,
-`INVALID_TASK_LIST_ID`, `NOT_LISTENING`, `NO_TASK_LIST`, `EMPTY_AUDIO`,
-`PROCESSING_FAILED`.
+`INVALID_TASK_LIST_ID`, `INVALID_LANGUAGE`, `NOT_LISTENING`, `NO_TASK_LIST`,
+`EMPTY_AUDIO`, `PROCESSING_FAILED`.
 
 ## Konfiguracja LLM
 
