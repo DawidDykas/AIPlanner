@@ -42,3 +42,21 @@ def test_validate_or_raise_accepts_configured_key() -> None:
 
 def test_whisper_is_local_by_default() -> None:
     assert Settings().whisper_provider == "faster-whisper"
+
+
+def test_validate_or_raise_rejects_missing_opencode_key() -> None:
+    with pytest.raises(RuntimeError):
+        Settings(llm_provider="opencode", opencode_api_key="").validate_or_raise()
+
+
+def test_validate_or_raise_accepts_opencode_key() -> None:
+    Settings(llm_provider="opencode", opencode_api_key="oc_sk_test").validate_or_raise()
+
+
+def test_llm_model_follows_provider() -> None:
+    settings = Settings(
+        llm_provider="opencode",
+        opencode_model="deepseek-v4.1-flash",
+        openai_model="gpt-4o",
+    )
+    assert settings.llm_model == "deepseek-v4.1-flash"

@@ -54,11 +54,15 @@ export interface TaskReorderRequest {
 
 // ===== LLM Config Types =====
 
+export type LLMProvider = "openai" | "opencode";
+
 export interface LLMConfig {
+  provider: LLMProvider;
   model: string;
 }
 
 export interface LLMConfigUpdate {
+  provider?: LLMProvider;
   model?: string;
 }
 

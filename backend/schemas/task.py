@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import Enum
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
@@ -186,23 +187,31 @@ class LLMConfigResponse(BaseModel):
     """Current LLM configuration.
 
     Output:
-        model: str - active OpenAI chat model
+        provider: "openai" or "opencode"
+        model: str - active chat model
     """
 
-    model: str = Field(..., description="Active OpenAI chat model")
+    provider: Literal["openai", "opencode"]
+    model: str
 
 
 class LLMConfigUpdate(BaseModel):
-    """Update the OpenAI chat model.
+    """Update the LLM provider and/or model.
 
     Input:
-        model: str - OpenAI model name (e.g. "gpt-4o")
+        provider: "openai" or "opencode" (optional)
+        model: str - model name (optional)
     """
 
+    provider: Literal["openai", "opencode"] | None = Field(
+        default=None,
+        description="LLM provider",
+        examples=["opencode"],
+    )
     model: str | None = Field(
         default=None,
         min_length=1,
         max_length=100,
-        description="OpenAI chat model name",
-        examples=["gpt-4o"],
+        description="Chat model name",
+        examples=["deepseek-v4.1-flash"],
     )

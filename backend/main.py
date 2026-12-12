@@ -158,7 +158,8 @@ def create_app() -> FastAPI:
             "status": "healthy",
             "service": "ai-planner",
             "version": "0.1.0",
-            "model": settings.openai_model,
+            "llm_provider": settings.llm_provider,
+            "model": settings.llm_model,
             "whisper_provider": settings.whisper_provider,
             "whisper_model": (
                 settings.faster_whisper_model

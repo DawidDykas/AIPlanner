@@ -18,8 +18,11 @@ import pytest
 _TEST_DB = Path(tempfile.gettempdir()) / "aiplanner_pytest.db"
 _TEST_DB.unlink(missing_ok=True)
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TEST_DB}"
-# A dummy key lets the app pass startup validation; providers are faked in tests.
+# Dummy keys let the app pass startup validation; providers are faked in tests.
 os.environ.setdefault("OPENAI_API_KEY", "test-key")
+os.environ.setdefault("OPENCODE_API_KEY", "test-opencode")
+os.environ.setdefault("LLM_PROVIDER", "openai")
+os.environ.setdefault("WHISPER_PROVIDER", "faster-whisper")
 
 
 @pytest.fixture(autouse=True)

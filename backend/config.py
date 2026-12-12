@@ -21,10 +21,16 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
-    # --- OpenAI (LLM + Whisper) ---
+    # --- LLM provider ---
+    llm_provider: Literal["openai", "opencode"] = Field(
+        default="openai",
+        description="LLM backend: OpenAI API or OpenCode inference",
+    )
+
+    # --- OpenAI (LLM + optional Whisper) ---
     openai_api_key: str = Field(
         default="",
-        description="OpenAI API key (required)",
+        description="OpenAI API key (required when llm_provider=openai)",
     )
     openai_model: str = Field(
         default="gpt-4o",
@@ -35,13 +41,27 @@ class Settings(BaseSettings):
         description="OpenAI Whisper transcription model (when whisper_provider=openai)",
     )
 
+    # --- OpenCode inference (OpenAI-compatible) ---
+    opencode_api_key: str = Field(
+        default="",
+        description="OpenCode API key (oc_sk_...), required when llm_provider=opencode",
+    )
+    opencode_base_url: str = Field(
+        default="https://opencode.ai/inference/openai/v1",
+        description="OpenCode OpenAI-compatible base URL",
+    )
+    opencode_model: str = Field(
+        default="deepseek-v4.1-flash",
+        description="OpenCode model ID used for task analysis",
+    )
+
     # --- Whisper (local by default) ---
     whisper_provider: Literal["faster-whisper", "openai"] = Field(
         default="faster-whisper",
         description="Transcription backend: local faster-whisper or OpenAI API",
     )
     faster_whisper_model: str = Field(
-        default="medium",
+        default="small",
         description="faster-whisper model size: tiny, base, small, medium, large-v2",
     )
     faster_whisper_device: str = Field(
@@ -69,16 +89,31 @@ class Settings(BaseSettings):
         description="Logging level",
     )
 
+    @property
+    def llm_model(self) -> str:
+        """Active chat model for the selected LLM provider."""
+        return self.openai_model if self.llm_provider == "openai" else self.opencode_model
+
     def validate_or_raise(self) -> None:
         """Raise if the configuration cannot work.
 
         Raises:
-            RuntimeError: If ``OPENAI_API_KEY`` is missing.
+            RuntimeError: If the selected LLM provider (or the OpenAI Whisper
+                backend) has no API key configured.
         """
-        if not self.openai_api_key:
+        if self.llm_provider == "openai" and not self.openai_api_key:
             raise RuntimeError(
-                "OPENAI_API_KEY is required for LLM task analysis. Set it in .env. "
-                "(Whisper transcription runs locally via faster-whisper.)"
+                "OPENAI_API_KEY is required when LLM_PROVIDER=openai. Set it in .env "
+                "or switch to LLM_PROVIDER=opencode."
+            )
+        if self.llm_provider == "opencode" and not self.opencode_api_key:
+            raise RuntimeError(
+                "OPENCODE_API_KEY (oc_sk_...) is required when LLM_PROVIDER=opencode."
+            )
+        if self.whisper_provider == "openai" and not self.openai_api_key:
+            raise RuntimeError(
+                "OPENAI_API_KEY is required when WHISPER_PROVIDER=openai. Set it in "
+                ".env or use WHISPER_PROVIDER=faster-whisper."
             )
 
     @property

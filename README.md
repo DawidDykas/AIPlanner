@@ -25,8 +25,8 @@ i w czasie rzeczywistym aktualizuje status zadań na froncie.
 │  └─────┬─────┘  └──────┬──────┘  └───────┬────────┘  │
 │        │               │                  │           │
 │  ┌─────┴─────┐  ┌──────┴──────┐  ┌───────┴────────┐  │
-│  │  SQLite   │  │   Whisper   │  │  OpenAI (LLM)  │  │
-│  │  (aiosqlite)│ │ Transcriber │  │   Chat API     │  │
+│  │  SQLite   │  │   Whisper   │  │  LLM (OpenAI/  │  │
+│  │  (aiosqlite)│ │  lokalnie   │  │   OpenCode)    │  │
 │  └───────────┘  └─────────────┘  └────────────────┘  │
 └──────────────────────────────────────────────────────┘
 ```
@@ -39,7 +39,8 @@ i w czasie rzeczywistym aktualizuje status zadań na froncie.
 | Backend       | FastAPI + Python 3.11+               |
 | ORM           | SQLAlchemy 2.0 (async)               |
 | LLM Framework | LangChain 0.3+                       |
-| Transkrypcja  | OpenAI Whisper API                   |
+| LLM           | OpenAI API / OpenCode inference      |
+| Transkrypcja  | faster-whisper (lokalnie, CPU/GPU)   |
 | Baza danych   | SQLite (aiosqlite)                   |
 | Real-time     | WebSocket (fastapi)                  |
 | Deployment    | Docker + docker-compose              |
@@ -49,7 +50,7 @@ i w czasie rzeczywistym aktualizuje status zadań na froncie.
 1. User tworzy listę tasków (np. "Omów architekturę", "Pokaż demo")
 2. User klika "Nasłuchuj" → front uruchamia MediaRecorder API
 3. Audio streamuje do backendu przez WebSocket (chunki co ~5s)
-4. Whisper transkribuje chunk audio
+4. Whisper transkribuje chunk audio **lokalnie** (faster-whisper)
 5. LangChain analizuje transkrypcję vs aktywne taski:
    - Wykrywa które taski zostały poruszony/zakończone
    - Generuje podsumowanie/odpowiedź LLM dla każdego taska
@@ -59,14 +60,15 @@ i w czasie rzeczywistym aktualizuje status zadań na froncie.
 ## Szybki start
 
 ### Wymagania
-- Docker + Docker Compose
-- Klucz API OpenAI (LLM + Whisper)
+- Docker + Docker Compose (albo Python 3.11 + Node 20 lokalnie)
+- Klucz **OpenAI** albo **OpenCode** (do analizy LLM)
+- Whisper działa lokalnie; model `faster-whisper` pobiera się przy pierwszym użyciu
 
 ### Konfiguracja
 
 ```bash
 cp .env.example .env
-# Edytuj .env - ustaw OPENAI_API_KEY
+# Edytuj .env: LLM_PROVIDER + odpowiedni klucz (OPENAI_API_KEY lub OPENCODE_API_KEY)
 ```
 
 ### Uruchomienie
@@ -184,16 +186,29 @@ git config core.hooksPath githooks
 
 ## Konfiguracja LLM
 
-W `.env` lub przez API `/api/config/llm` (zmiana modelu w runtime):
+W `.env` lub przez API `/api/config/llm` (zmiana providera/modelu w runtime).
 
 ```env
+# "openai" albo "opencode"
+LLM_PROVIDER=openai
+
+# OpenAI
 OPENAI_API_KEY=sk-...
 OPENAI_MODEL=gpt-4o
-OPENAI_WHISPER_MODEL=whisper-1
+
+# OpenCode inference (OpenAI-compatible)
+OPENCODE_API_KEY=oc_sk-...
+OPENCODE_BASE_URL=https://opencode.ai/inference/openai/v1
+OPENCODE_MODEL=deepseek-v4.1-flash
+
+# Whisper lokalnie
+WHISPER_PROVIDER=faster-whisper
+FASTER_WHISPER_MODEL=small
+FASTER_WHISPER_DEVICE=cpu
 ```
 
-Jeśli `OPENAI_API_KEY` jest pusty, backend **nie wystartuje** (fail-fast z
-czytelnym komunikatem) zamiast psuć się przy pierwszym chunku audio.
+Backend **nie wystartuje** (fail-fast), jeśli brakuje klucza dla wybranego
+`LLM_PROVIDER` (albo dla `WHISPER_PROVIDER=openai`).
 
 ## Struktura projektu
 

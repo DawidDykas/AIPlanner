@@ -139,41 +139,76 @@ class LangChainService:
         """
         self._settings = settings or get_settings()
         self._llm = None
-        self._model: str | None = None
+        self._cache_key: tuple[str, str, str] | None = None
 
         logger.info(
             "LangChainService initialized",
-            extra={"model": self._settings.openai_model},
+            extra={
+                "provider": self._settings.llm_provider,
+                "model": self._settings.llm_model,
+            },
         )
 
     def _get_llm(self):
-        """Get or create the OpenAI chat model, recreating it if the model changed."""
-        model = self._settings.openai_model
-        if self._llm is not None and self._model == model:
+        """Get or create the chat model for the active provider."""
+        provider = self._settings.llm_provider
+        model = self._settings.llm_model
+        cache_key = (provider, model, self._settings.opencode_base_url)
+        if self._llm is not None and self._cache_key == cache_key:
             return self._llm
 
         from langchain_openai import ChatOpenAI
 
-        self._llm = ChatOpenAI(
-            model=model,
-            api_key=self._settings.openai_api_key,
-            temperature=0.3,
-            max_tokens=2000,
-        )
-        self._model = model
-        logger.info("LLM initialized", extra={"model": model})
+        if provider == "opencode":
+            self._llm = ChatOpenAI(
+                model=model,
+                api_key=self._settings.opencode_api_key,
+                base_url=self._settings.opencode_base_url,
+                temperature=0.3,
+                max_tokens=2000,
+            )
+        else:
+            self._llm = ChatOpenAI(
+                model=model,
+                api_key=self._settings.openai_api_key,
+                temperature=0.3,
+                max_tokens=2000,
+            )
+
+        self._cache_key = cache_key
+        logger.info("LLM initialized", extra={"provider": provider, "model": model})
         return self._llm
 
     def update_model(self, model: str) -> None:
-        """Set the OpenAI chat model and force recreation on the next call."""
+        """Set the model for the active provider and force recreation."""
         if not model.strip():
             raise ValueError("Model name cannot be empty")
 
-        self._settings.openai_model = model  # type: ignore
-        self._llm = None
-        self._model = None
+        if self._settings.llm_provider == "opencode":
+            self._settings.opencode_model = model  # type: ignore
+        else:
+            self._settings.openai_model = model  # type: ignore
 
-        logger.info("LLM model updated", extra={"model": model})
+        self._llm = None
+        self._cache_key = None
+        logger.info(
+            "LLM model updated",
+            extra={"provider": self._settings.llm_provider, "model": model},
+        )
+
+    def switch_provider(self, provider: str) -> None:
+        """Switch the LLM provider at runtime.
+
+        Raises:
+            ValueError: If the provider is not supported.
+        """
+        if provider not in ("openai", "opencode"):
+            raise ValueError(f"Unsupported LLM provider: {provider}")
+
+        self._settings.llm_provider = provider  # type: ignore
+        self._llm = None
+        self._cache_key = None
+        logger.info("LLM provider switched", extra={"provider": provider})
 
     async def analyze_transcription(
         self,
