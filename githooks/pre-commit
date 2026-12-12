@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Pre-commit hook: auto-fix staged backend Python files with ruff.
+#
+# This never creates commits. It fixes style issues in the files you staged,
+# re-stages them, and aborts the commit if any unfixable lint errors remain.
+#
+# Enable once per clone:
+#   git config core.hooksPath githooks
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+mapfile -t staged < <(git diff --cached --name-only --diff-filter=ACM -- 'backend/*.py')
+if [ "${#staged[@]}" -eq 0 ]; then
+  exit 0
+fi
+
+if [ -x backend/.venv/bin/ruff ]; then
+  RUFF="$ROOT/backend/.venv/bin/ruff"
+elif command -v ruff >/dev/null 2>&1; then
+  RUFF="$(command -v ruff)"
+else
+  echo "pre-commit: ruff not found (install backend/requirements-dev.txt); skipping lint."
+  exit 0
+fi
+
+relative=()
+for file in "${staged[@]}"; do
+  relative+=("${file#backend/}")
+done
+
+echo "pre-commit: ruff check --fix (${#relative[@]} backend file(s))"
+cd "$ROOT/backend"
+"$RUFF" check --fix -- "${relative[@]}"
+cd "$ROOT"
+
+# Re-stage anything ruff rewrote.
+git add -- "${staged[@]}"

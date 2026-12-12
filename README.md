@@ -114,6 +114,16 @@ npm test
 
 CI (`.github/workflows/ci.yml`) uruchamia oba zestawy oraz buduje obrazy Dockera.
 
+### Hooki git (ruff)
+
+Hook `pre-commit` automatycznie poprawia staged pliki backendu (`ruff check --fix`)
+i blokuje commit, jeśli zostaną nieautomatyzowalne błędy. **Nie tworzy commitów.**
+
+```bash
+# jednorazowo po klonie:
+git config core.hooksPath githooks
+```
+
 ## API
 
 ### REST Endpoints
