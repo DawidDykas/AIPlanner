@@ -95,7 +95,7 @@ export function AudioRecorder({
               key={i}
               className={clsx(
                 "h-full flex-1 transition-colors duration-75",
-                barActive ? "bg-primary-500" : "bg-ink-700"
+                barActive ? "bg-primary-500" : "bg-primary-500/25"
               )}
               style={{ opacity: barActive ? 0.45 + (i / BARS) * 0.55 : 1 }}
             />

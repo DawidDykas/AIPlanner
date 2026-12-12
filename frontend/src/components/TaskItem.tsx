@@ -47,7 +47,7 @@ export function TaskItem({ task, index, onToggle, onDelete }: TaskItemProps) {
     <div
       className={clsx(
         "group relative border-b border-line transition-colors",
-        isCompleted && "bg-primary-500/[0.035]"
+        isCompleted && "bg-primary-500/[0.06]"
       )}
     >
       {isCompleted && (
