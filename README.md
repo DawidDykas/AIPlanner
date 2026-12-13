@@ -138,21 +138,19 @@ git config core.hooksPath githooks
 |--------|----------------------|-------------------------------------------------------------------|
 | GET    | `/`                  | Info o serwisie                                                   |
 | GET    | `/health`            | Status + aktywny LLM (`llm_provider`, `model`) + Whisper          |
-| GET    | `/api/tasks`         | Lista wszystkich tasków                                           |
-| POST   | `/api/tasks`         | Dodaj task (`order` domyślnie `max+1`)                            |
+| GET    | `/api/tasks`         | Lista tasków; `?profile_id=` zawęża do profilu                    |
+| POST   | `/api/tasks`         | Dodaj task (`profile_id` opcjonalnie, `order` domyślnie `max+1`)  |
 | GET    | `/api/tasks/{id}`    | Szczegóły taska                                                   |
 | PATCH  | `/api/tasks/{id}`    | Aktualizacja (m.in. `status`: `pending`/`in_progress`/`completed`)|
 | DELETE | `/api/tasks/{id}`    | Usuń task (204)                                                   |
 | POST   | `/api/tasks/reorder` | Ustaw kolejność wg przekazanych `order`                           |
-| GET    | `/api/profiles`      | Lista zapisanych profili                                         |
-| POST   | `/api/profiles`      | Zapisz bieżącą listę (`items` pominięte) lub utwórz pusty profil (`items: []`) |
-| GET    | `/api/profiles/{id}` | Profil z edytowalnymi elementami                                 |
-| PATCH  | `/api/profiles/{id}` | Zmień nazwę profilu                                              |
-| DELETE | `/api/profiles/{id}` | Usuń profil                                                      |
-| POST   | `/api/profiles/{id}/items` | Dodaj element do profilu                                  |
-| PATCH  | `/api/profiles/{id}/items/{index}` | Edytuj element profilu                            |
-| DELETE | `/api/profiles/{id}/items/{index}` | Usuń element profilu                              |
-| POST   | `/api/profiles/{id}/reset` | Przywróć taski z profilu (pending, zachowana kolejność)    |
+| GET    | `/api/profiles`      | Lista profili z liczbą tasków (Default pierwszy)                  |
+| POST   | `/api/profiles`      | Utwórz pusty profil                                              |
+| DELETE | `/api/profiles/{id}` | Usuń profil wraz z jego taskami (Default: 400)                    |
+| GET    | `/api/profiles/{id}/tasks` | Taski należące do profilu                                 |
+| POST   | `/api/profiles/{id}/tasks` | Dodaj task do profilu                                     |
+| DELETE | `/api/profiles/{id}/tasks/{task_id}` | Usuń task z profilu                            |
+| POST   | `/api/profiles/{id}/reset` | Reset postępu tasków w profilu (pending, bez summary/LLM)  |
 | GET    | `/api/config/llm`    | `{ "provider": "openai" / "opencode", "model": "..." }`            |
 | PATCH  | `/api/config/llm`    | `{ "provider"?: ..., "model"?: ... }` (waliduje klucz providera)  |
 
@@ -171,7 +169,7 @@ wysyła ponownie `start_listening` z nową wartością.
 **Client → Server:**
 
 ```json
-{ "type": "start_listening", "task_list_id": "<uuid-v4>", "language": "pl" }
+{ "type": "start_listening", "task_list_id": "<uuid-v4>", "language": "pl", "profile_id": "<uuid-profilu>" }
 ```
 ```json
 { "type": "audio_chunk", "data": "<base64_audio>", "task_list_id": "<uuid>", "timestamp": 12.5 }
@@ -211,18 +209,18 @@ wysyła ponownie `start_listening` z nową wartością.
 ```
 
 Kody błędów: `INVALID_JSON`, `UNKNOWN_MESSAGE_TYPE`, `MISSING_TASK_LIST_ID`,
-`INVALID_TASK_LIST_ID`, `INVALID_LANGUAGE`, `NOT_LISTENING`, `NO_TASK_LIST`,
-`EMPTY_AUDIO`, `PROCESSING_FAILED`.
+`INVALID_TASK_LIST_ID`, `INVALID_LANGUAGE`, `INVALID_PROFILE_ID`,
+`PROFILE_NOT_FOUND`, `NOT_LISTENING`, `NO_TASK_LIST`, `EMPTY_AUDIO`,
+`PROCESSING_FAILED`.
 
 ### Profile tasków
 
-Profil to zapisana lista: tytuły, opisy i kolejność. Można go edytować:
-dodać element, zmienić tytuł/opis, usunąć element albo zmienić nazwę.
-`POST /api/profiles` bez `items` robi snapshot obecnych tasków; `items: []`
-tworzy pusty profil do ręcznego wypełnienia. `POST /api/profiles/{id}/reset`
-zastępuje obecne taski kopią z profilu — wszystkie wracają jako `pending`, bez
-summary/LLM. W UI: przycisk **Profile** w nagłówku listy tasków (zapis, pusty
-profil, edycja elementów, przywrócenie, usunięcie).
+Profil to nazwany workspace, do którego należą taski. Jeden profil **Default**
+powstaje automatycznie i nie da się go usunąć. W UI wybierasz profil u góry
+listy tasków; dodawane i usuwane taski trafiają do aktywnego profilu. `Reset`
+przywraca wszystkim taskom profilu stan początkowy (`pending`, bez summary,
+LLM response, confidence i `completed_at`) — tytuły i kolejność zostają.
+Usunięcie profilu usuwa też jego taski (z potwierdzeniem).
 
 ## Konfiguracja LLM
 
