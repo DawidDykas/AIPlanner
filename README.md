@@ -6,6 +6,10 @@ i w czasie rzeczywistym aktualizuje status zadań na froncie.
 
 Wersja angielska: [README.en.md](README.en.md)
 
+![Interfejs AI Planner](docs/screenshot.png)
+
+*Profil z zadaniami, transkrypcja na żywo, panel statusu i wygenerowany raport sesji.*
+
 ## Architektura
 
 ```
@@ -47,6 +51,59 @@ Wersja angielska: [README.en.md](README.en.md)
 | Real-time     | WebSocket (fastapi)                  |
 | Raporty       | ReportLab (PDF) + plik tekstowy      |
 | Deployment    | Docker + docker-compose              |
+
+## Wersje zależności
+
+Backend ma przypięte wersje w `backend/requirements.txt`; frontend deklaruje zakresy
+w `package.json`, a dokładne wersje zamraża `package-lock.json` (poniżej: zainstalowane).
+
+**Backend (Python 3.11):**
+
+| Pakiet | Wersja |
+|--------|--------|
+| fastapi | 0.115.6 |
+| uvicorn[standard] | 0.34.0 |
+| pydantic | 2.10.4 |
+| pydantic-settings | 2.7.1 |
+| SQLAlchemy[asyncio] | 2.0.36 |
+| aiosqlite | 0.20.0 |
+| langchain | 0.3.13 |
+| langchain-core | 0.3.28 |
+| langchain-openai | 0.2.14 |
+| openai | 1.58.1 |
+| faster-whisper | 1.1.0 |
+| reportlab | 4.2.5 |
+| python-dotenv | 1.0.1 |
+
+**Frontend (Node 20) — runtime:**
+
+| Pakiet | Wersja |
+|--------|--------|
+| react | 18.3.1 |
+| react-dom | 18.3.1 |
+| clsx | 2.1.1 |
+| lucide-react | 0.468.0 |
+| @fontsource-variable/space-grotesk | 5.3.1 |
+
+**Frontend (Node 20) — narzędzia:**
+
+| Pakiet | Wersja |
+|--------|--------|
+| vite | 6.4.6 |
+| @vitejs/plugin-react | 4.7.0 |
+| typescript | 5.6.3 |
+| tailwindcss | 3.4.19 |
+| postcss | 8.5.35 |
+| autoprefixer | 10.7.1 |
+| vitest | 3.2.7 |
+| eslint | 10.17.0 |
+| typescript-eslint | 8.75.0 |
+| eslint-plugin-react-hooks | 7.1.1 |
+| eslint-plugin-react-refresh | 0.5.8 |
+| @eslint/js | 10.0.1 |
+| globals | 17.15.0 |
+| @types/react | 18.3.32 |
+| @types/react-dom | 18.3.7 |
 
 ## Flow działania
 
