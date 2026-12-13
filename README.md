@@ -1,16 +1,16 @@
 # AI Planner - LangChain Audio Task Tracker
 
-System planera AI oparty na LangChain, który nasłuchuje rozmowy/prezentacji przez mikrofon,
-transkribuje audio za pomocą Whisper, analizuje transkrypcję względem listy tasków za pomocą LLM
-i w czasie rzeczywistym aktualizuje status zadań na froncie.
+A LangChain-based AI planner that listens to a conversation or presentation through
+the microphone, transcribes the audio with Whisper, analyzes the transcript against a
+task list with an LLM, and updates task status on the frontend in real time.
 
-Wersja angielska: [README.en.md](README.en.md)
+Polish version: [README.pl.md](README.pl.md)
 
-![Interfejs AI Planner](docs/screenshot.png)
+![AI Planner interface](docs/screenshot-en.png)
 
-*Profil z zadaniami, transkrypcja na żywo, panel statusu i wygenerowany raport sesji.*
+*Profile with tasks, live transcript, status panel and a generated session report.*
 
-## Architektura
+## Architecture
 
 ```
 ┌──────────────────────────────────────────────────────┐
@@ -39,28 +39,29 @@ Wersja angielska: [README.en.md](README.en.md)
 
 ## Stack
 
-| Warstwa       | Technologia                          |
+| Layer         | Technology                           |
 |---------------|--------------------------------------|
-| Frontend      | React 18 + Vite + TailwindCSS + TS  |
+| Frontend      | React 18 + Vite + TailwindCSS + TS   |
 | Backend       | FastAPI + Python 3.11+               |
 | ORM           | SQLAlchemy 2.0 (async)               |
-| LLM Framework | LangChain 0.3+                       |
+| LLM framework | LangChain 0.3+                       |
 | LLM           | OpenAI API / OpenCode inference      |
-| Transkrypcja  | faster-whisper (lokalnie, CPU/GPU)   |
-| Baza danych   | SQLite (aiosqlite)                   |
+| Transcription | faster-whisper (local, CPU/GPU)      |
+| Database      | SQLite (aiosqlite)                   |
 | Real-time     | WebSocket (fastapi)                  |
-| Raporty       | ReportLab (PDF) + plik tekstowy      |
+| Reports       | ReportLab (PDF) + plain-text file    |
 | Deployment    | Docker + docker-compose              |
 
-## Wersje zależności
+## Dependency versions
 
-Backend ma przypięte wersje w `backend/requirements.txt`; frontend deklaruje zakresy
-w `package.json`, a dokładne wersje zamraża `package-lock.json` (poniżej: zainstalowane).
+Backend versions are pinned in `backend/requirements.txt`; the frontend declares
+ranges in `package.json` and locks exact versions in `package-lock.json` (installed
+versions below).
 
 **Backend (Python 3.11):**
 
-| Pakiet | Wersja |
-|--------|--------|
+| Package | Version |
+|---------|---------|
 | fastapi | 0.115.6 |
 | uvicorn[standard] | 0.34.0 |
 | pydantic | 2.10.4 |
@@ -77,18 +78,18 @@ w `package.json`, a dokładne wersje zamraża `package-lock.json` (poniżej: zai
 
 **Frontend (Node 20) — runtime:**
 
-| Pakiet | Wersja |
-|--------|--------|
+| Package | Version |
+|---------|---------|
 | react | 18.3.1 |
 | react-dom | 18.3.1 |
 | clsx | 2.1.1 |
 | lucide-react | 0.468.0 |
 | @fontsource-variable/space-grotesk | 5.3.1 |
 
-**Frontend (Node 20) — narzędzia:**
+**Frontend (Node 20) — tooling:**
 
-| Pakiet | Wersja |
-|--------|--------|
+| Package | Version |
+|---------|---------|
 | vite | 6.4.6 |
 | @vitejs/plugin-react | 4.7.0 |
 | typescript | 5.6.3 |
@@ -105,33 +106,38 @@ w `package.json`, a dokładne wersje zamraża `package-lock.json` (poniżej: zai
 | @types/react | 18.3.32 |
 | @types/react-dom | 18.3.7 |
 
-## Flow działania
+## How it works
 
-1. User tworzy listę tasków (np. "Omów architekturę", "Pokaż demo")
-2. User klika "Nasłuchuj" → front uruchamia MediaRecorder API
-3. Audio streamuje do backendu przez WebSocket (chunki co ~10 s)
-4. Whisper transkribuje chunk audio **lokalnie** (faster-whisper)
-5. LangChain analizuje transkrypcję vs aktywne taski:
-   - Wykrywa które taski zostały poruszony/zakończone
-   - Generuje podsumowanie/odpowiedź LLM dla każdego taska
-6. WebSocket push → status taska aktualizuje się na froncie (animacja checkmark)
-7. Historia zapisywana w SQLite
+1. The user creates a task list (e.g. "Discuss the architecture", "Show the demo").
+2. The user clicks "Listen" → the frontend starts the MediaRecorder API.
+3. Audio is streamed to the backend over WebSocket (chunks every ~10 s).
+4. Whisper transcribes each audio chunk **locally** (faster-whisper).
+5. LangChain analyzes the transcript against the active tasks:
+   - detects which tasks were discussed/completed,
+   - generates a summary/LLM response for each task.
+6. WebSocket push → task status updates in the UI (checkmark animation).
+7. History is stored in SQLite.
 
-## Szybki start
+Transcription is decoupled from LLM analysis: every chunk is always transcribed,
+and only the LLM step is skipped while the previous analysis is still running, so a
+slow model never swallows a transcript. The default local model is
+`large-v3-turbo` with `int8` compute.
 
-### Wymagania
-- Docker + Docker Compose (albo Python 3.11 + Node 20 lokalnie)
-- Klucz **OpenAI** albo **OpenCode** (do analizy LLM)
-- Whisper działa lokalnie; model `faster-whisper` pobiera się przy pierwszym użyciu
+## Quick start
 
-### Konfiguracja
+### Requirements
+- Docker + Docker Compose (or Python 3.11 + Node 20 locally)
+- An **OpenAI** or **OpenCode** key (for LLM analysis)
+- Whisper runs locally; the `faster-whisper` model is downloaded on first use
+
+### Configuration
 
 ```bash
 cp .env.example .env
-# Edytuj .env: LLM_PROVIDER + odpowiedni klucz (OPENAI_API_KEY lub OPENCODE_API_KEY)
+# Edit .env: LLM_PROVIDER + the matching key (OPENAI_API_KEY or OPENCODE_API_KEY)
 ```
 
-### Uruchomienie
+### Run
 
 ```bash
 docker compose up --build
@@ -140,11 +146,11 @@ docker compose up --build
 Frontend: http://localhost:5173
 Backend API: http://localhost:8000/docs (Swagger)
 
-Porty można nadpisać, np. `BACKEND_PORT=8001 FRONTEND_PORT=5181 docker compose up`.
-Model Whispera jest cache'owany w wolumenie `whisper_models` (`/app/models`), więc
-pobiera się tylko raz.
+Ports can be overridden, e.g. `BACKEND_PORT=8001 FRONTEND_PORT=5181 docker compose up`.
+The Whisper model is cached in the `whisper_models` volume (`/app/models`), so it is
+downloaded only once.
 
-### Development (bez Docker)
+### Development (without Docker)
 
 **Backend:**
 ```bash
@@ -162,16 +168,16 @@ npm install
 npm run dev
 ```
 
-### Testy
+### Tests
 
 ```bash
-# Backend: lint + testy
+# Backend: lint + tests
 cd backend
 pip install -r requirements-dev.txt
 ruff check .
 pytest
 
-# Frontend: lint + type-check/build + testy jednostkowe
+# Frontend: lint + type-check/build + unit tests
 cd frontend
 npm ci
 npm run lint
@@ -179,59 +185,72 @@ npm run build
 npm test
 ```
 
-CI (`.github/workflows/ci.yml`) uruchamia oba zestawy oraz buduje obrazy Dockera.
+CI (`.github/workflows/ci.yml`) runs both suites and builds the Docker images.
 
-### Hooki git (ruff)
+### Git hooks (ruff)
 
-Hook `pre-commit` automatycznie poprawia staged pliki backendu (`ruff check --fix`)
-i blokuje commit, jeśli zostaną nieautomatyzowalne błędy. **Nie tworzy commitów.**
+The `pre-commit` hook automatically fixes staged backend files (`ruff check --fix`)
+and blocks the commit if any non-fixable errors remain. **It does not create commits.**
 
 ```bash
-# jednorazowo po klonie:
+# once after cloning:
 git config core.hooksPath githooks
 ```
+
+### Sample audio
+
+You can generate a synthetic English sample with `espeak-ng` and use it as a
+microphone input in Chrome (or any tool that accepts a WAV file):
+
+```bash
+espeak-ng -v en -s 160 -f sample.txt -w sample.wav
+ffmpeg -i sample.wav -ar 16000 -ac 1 sample-16k.wav
+```
+
+The app records at 10 s chunks, so a 20–30 s sample exercises the full pipeline
+(transcript → LLM task updates → summary/PDF).
 
 ## API
 
 ### REST
 
-| Method | Endpoint             | Opis                                                              |
+| Method | Endpoint             | Description                                                       |
 |--------|----------------------|-------------------------------------------------------------------|
-| GET    | `/`                  | Info o serwisie                                                   |
-| GET    | `/health`            | Status + aktywny LLM (`llm_provider`, `model`) + Whisper          |
-| GET    | `/api/tasks`         | Lista tasków; `?profile_id=` zawęża do profilu                    |
-| POST   | `/api/tasks`         | Dodaj task (`profile_id` opcjonalnie, `order` domyślnie `max+1`)  |
-| GET    | `/api/tasks/{id}`    | Szczegóły taska                                                   |
-| PATCH  | `/api/tasks/{id}`    | Aktualizacja (m.in. `status`: `pending`/`in_progress`/`completed`)|
-| DELETE | `/api/tasks/{id}`    | Usuń task (204)                                                   |
-| POST   | `/api/tasks/reorder` | Ustaw kolejność wg przekazanych `order`                           |
-| GET    | `/api/profiles`      | Lista profili z liczbą tasków (Default pierwszy)                  |
-| POST   | `/api/profiles`      | Utwórz pusty profil                                              |
-| DELETE | `/api/profiles/{id}` | Usuń profil wraz z jego taskami (Default: 400)                    |
-| GET    | `/api/profiles/{id}/tasks` | Taski należące do profilu                                 |
-| POST   | `/api/profiles/{id}/tasks` | Dodaj task do profilu                                     |
-| DELETE | `/api/profiles/{id}/tasks/{task_id}` | Usuń task z profilu                            |
-| POST   | `/api/profiles/{id}/reset` | Reset postępu tasków w profilu (pending, bez summary/LLM)  |
-| POST   | `/api/reports/summary` | Podsumowanie sesji z LLM → JSON z PDF (base64) i TXT       |
-| GET    | `/api/config/llm`    | `{ "provider": "openai" / "opencode", "model": "..." }`            |
-| PATCH  | `/api/config/llm`    | `{ "provider"?: ..., "model"?: ... }` (waliduje klucz providera)  |
+| GET    | `/`                  | Service info                                                      |
+| GET    | `/health`            | Status + active LLM (`llm_provider`, `model`) + Whisper           |
+| GET    | `/api/tasks`         | Task list; `?profile_id=` narrows to a profile                    |
+| POST   | `/api/tasks`         | Add a task (`profile_id` optional, `order` defaults to `max+1`)   |
+| GET    | `/api/tasks/{id}`    | Task details                                                      |
+| PATCH  | `/api/tasks/{id}`    | Update (e.g. `status`: `pending`/`in_progress`/`completed`)       |
+| DELETE | `/api/tasks/{id}`    | Delete a task (204)                                               |
+| POST   | `/api/tasks/reorder` | Set order from the supplied `order` values                        |
+| GET    | `/api/profiles`      | Profiles with task counts (Default first)                         |
+| POST   | `/api/profiles`      | Create an empty profile                                           |
+| DELETE | `/api/profiles/{id}` | Delete a profile and its tasks (Default: 400)                     |
+| GET    | `/api/profiles/{id}/tasks` | Tasks belonging to the profile                             |
+| POST   | `/api/profiles/{id}/tasks` | Add a task to the profile                                  |
+| DELETE | `/api/profiles/{id}/tasks/{task_id}` | Remove a task from the profile                    |
+| POST   | `/api/profiles/{id}/reset` | Reset task progress in the profile (pending, no summary/LLM) |
+| POST   | `/api/reports/summary` | LLM session summary → JSON with PDF (base64) and TXT          |
+| GET    | `/api/config/llm`    | `{ "provider": "openai" / "opencode", "model": "..." }`           |
+| PATCH  | `/api/config/llm`    | `{ "provider"?: ..., "model"?: ... }` (validates the provider key)|
 
 ### WebSocket `/ws`
 
-`task_list_id` to **UUID sesji**, nie encja w bazie — projekt ma jedną globalną
-listę tasków. Sesję trzeba otworzyć przez `start_listening` przed wysłaniem audio.
-W `audio_chunk` pole jest przyjmowane dla zgodności, ale źródłem prawdy jest ID
-sesji z `start_listening`.
+`task_list_id` is the **session UUID**, not a database entity — the project has a
+single global task list. A session must be opened with `start_listening` before
+sending audio. In `audio_chunk` the field is accepted for compatibility, but the
+source of truth is the session ID from `start_listening`.
 
-Pole `language` (`pl` albo `en`) wybiera język **UI oraz przetwarzania**: jest
-wymuszane w Whisperze i przekazywane do promptu LLM, więc transkrypcja,
-`summary` i `llm_response` są w tym samym języku. Zmiana języka w trakcie sesji
-wysyła ponownie `start_listening` z nową wartością.
+The `language` field (`pl` or `en`) selects the **UI and processing language**: it
+is forced in Whisper and passed to the LLM prompt, so the transcript, `summary`,
+and `llm_response` all use the same language. Changing the language mid-session
+re-sends `start_listening` with the new value.
 
 **Client → Server:**
 
 ```json
-{ "type": "start_listening", "task_list_id": "<uuid-v4>", "language": "pl", "profile_id": "<uuid-profilu>" }
+{ "type": "start_listening", "task_list_id": "<uuid-v4>", "language": "pl", "profile_id": "<profile-uuid>" }
 ```
 ```json
 { "type": "audio_chunk", "data": "<base64_audio>", "task_list_id": "<uuid>", "timestamp": 12.5 }
@@ -258,7 +277,7 @@ wysyła ponownie `start_listening` z nową wartością.
 {
   "type": "task_update",
   "task_id": "<uuid>",
-  "title": "Omów architekturę",
+  "title": "Discuss the architecture",
   "status": "completed",
   "summary": "...",
   "llm_response": "...",
@@ -270,45 +289,46 @@ wysyła ponownie `start_listening` z nową wartością.
 { "type": "error", "message": "...", "code": "PROCESSING_FAILED" }
 ```
 
-Kody błędów: `INVALID_JSON`, `UNKNOWN_MESSAGE_TYPE`, `MISSING_TASK_LIST_ID`,
+Error codes: `INVALID_JSON`, `UNKNOWN_MESSAGE_TYPE`, `MISSING_TASK_LIST_ID`,
 `INVALID_TASK_LIST_ID`, `INVALID_LANGUAGE`, `INVALID_PROFILE_ID`,
 `PROFILE_NOT_FOUND`, `NOT_LISTENING`, `NO_TASK_LIST`, `EMPTY_AUDIO`,
 `PROCESSING_FAILED`.
 
-### Profile tasków
+### Task profiles
 
-Profil to nazwany workspace, do którego należą taski. Jeden profil **Default**
-powstaje automatycznie i nie da się go usunąć. W UI wybierasz profil u góry
-listy tasków; dodawane i usuwane taski trafiają do aktywnego profilu. `Reset`
-przywraca wszystkim taskom profilu stan początkowy (`pending`, bez summary,
-LLM response, confidence i `completed_at`) — tytuły i kolejność zostają.
-Usunięcie profilu usuwa też jego taski (z potwierdzeniem).
+A profile is a named workspace that owns tasks. One **Default** profile is created
+automatically and cannot be deleted. Pick a profile at the top of the task list;
+added and deleted tasks go to the active profile. `Reset` restores every task in the
+profile to its initial state (`pending`, no summary, LLM response, confidence, or
+`completed_at`) — titles and order are kept. Deleting a profile also deletes its
+tasks (with confirmation).
 
-### Podsumowania sesji
+### Session summaries
 
-Panel **Podsumowanie** (pod transkrypcją) zbiera całą transkrypcję sesji i na
-żądanie prosi LLM o raport: tytuł, omówienie, najważniejsze punkty, ukończone
-zadania, pozostałe zadania i zamknięcie. Raport jest renderowany po stronie
-backendu jako stylizowany PDF (A4, Unicode — polskie znaki) i jako plik `.txt`.
+The **Summary** panel (below the transcript) collects the whole session transcript
+and, on request, asks the LLM for a report: title, overview, key points, completed
+tasks, open tasks, and a closing note. The report is rendered on the backend as a
+styled PDF (A4, Unicode — Polish diacritics) and as a `.txt` file.
 
-- `POST /api/reports/summary` przyjmuje `language`, `transcript` i opcjonalne
-  `profile_id`; zwraca treść oraz `pdf_base64` i `txt`.
-- Przycisk **PDF** w nagłówku transkrypcji generuje podsumowanie i od razu
-  pobiera plik; panel poniżej pokazuje ten sam raport.
-- Do generowania wystarczy transkrypcja **albo** zadania w profilu (bez nagrania
-  raport opisuje stan listy zadań).
-- Panel można powiększać: trzy wysokości (`C`/`N`/`T`) oraz tryb pełnoekranowy.
-- Pobieranie: osobne pliki `aiplanner-summary-<data>.pdf` i `.txt`.
+- The **PDF** button in the transcript header generates the summary and downloads
+  the PDF in one click; the panel below shows the same report with separate
+  PDF/TXT download buttons.
+- `POST /api/reports/summary` accepts `language`, `transcript`, and an optional
+  `profile_id`; it returns the content plus `pdf_base64` and `txt`.
+- Either the transcript **or** profile tasks are enough (without a recording the
+  report describes the task list state).
+- The panel can be resized: three heights (`C`/`N`/`T`) plus a full-screen mode.
+- Downloads: `aiplanner-summary-<date>.pdf` and `.txt`.
 
-PDF wymaga fontu Unicode — obraz Dockera instaluje `fonts-liberation`
-(Liberation Sans / DejaVu Sans są też wykrywane lokalnie).
+The PDF requires a Unicode font — the Docker image installs `fonts-liberation`
+(Liberation Sans / DejaVu Sans are also detected locally).
 
-## Konfiguracja LLM
+## LLM configuration
 
-W `.env` lub przez API `/api/config/llm` (zmiana providera/modelu w runtime).
+In `.env` or through `/api/config/llm` (switch provider/model at runtime).
 
 ```env
-# "openai" albo "opencode"
+# "openai" or "opencode"
 LLM_PROVIDER=openai
 
 # OpenAI
@@ -320,50 +340,51 @@ OPENCODE_API_KEY=oc_sk-...
 OPENCODE_BASE_URL=https://opencode.ai/inference/go/openai/v1
 OPENCODE_MODEL=deepseek-v4.1-flash
 
-# Whisper lokalnie
+# Local Whisper
 WHISPER_PROVIDER=faster-whisper
 FASTER_WHISPER_MODEL=large-v3-turbo
 FASTER_WHISPER_DEVICE=cpu
 FASTER_WHISPER_COMPUTE_TYPE=int8
 ```
 
-`OPENCODE_BASE_URL`: subskrypcja **Go** → `/inference/go/openai/v1`; klucz
-rozliczany z **salda** → `/inference/openai/v1` (inny endpoint, ten sam klucz).
+`OPENCODE_BASE_URL`: **Go** subscription → `/inference/go/openai/v1`; key billed
+from **balance** → `/inference/openai/v1` (different endpoint, same key).
 
-Backend **nie wystartuje** (fail-fast), jeśli brakuje klucza dla wybranego
-`LLM_PROVIDER` (albo dla `WHISPER_PROVIDER=openai`).
+The backend **will not start** (fail-fast) if the key for the selected
+`LLM_PROVIDER` (or for `WHISPER_PROVIDER=openai`) is missing.
 
-### Zmienne środowiskowe
+### Environment variables
 
-Wszystkie zmienne są opcjonalne poza kluczem wymaganym przez wybrany provider.
+All variables are optional except the key required by the selected provider.
 
-| Zmienna | Domyślnie | Opis |
-|---------|-----------|------|
-| `LLM_PROVIDER` | `openai` | `openai` albo `opencode` |
-| `OPENAI_API_KEY` | — | Wymagane gdy `LLM_PROVIDER=openai` lub `WHISPER_PROVIDER=openai` |
-| `OPENAI_MODEL` | `gpt-4o` | Model OpenAI do analizy tasków |
-| `OPENCODE_API_KEY` | — | Wymagane gdy `LLM_PROVIDER=opencode` (`oc_sk_...`) |
-| `OPENCODE_BASE_URL` | `https://opencode.ai/inference/go/openai/v1` | Endpoint OpenAI-compatible (Go); dla salda użyj `/inference/openai/v1` |
-| `OPENCODE_MODEL` | `deepseek-v4.1-flash` | Model OpenCode |
-| `WHISPER_PROVIDER` | `faster-whisper` | `faster-whisper` (lokalnie) albo `openai` |
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `LLM_PROVIDER` | `openai` | `openai` or `opencode` |
+| `OPENAI_API_KEY` | — | Required when `LLM_PROVIDER=openai` or `WHISPER_PROVIDER=openai` |
+| `OPENAI_MODEL` | `gpt-4o` | OpenAI model for task analysis |
+| `OPENCODE_API_KEY` | — | Required when `LLM_PROVIDER=opencode` (`oc_sk_...`) |
+| `OPENCODE_BASE_URL` | `https://opencode.ai/inference/go/openai/v1` | OpenAI-compatible endpoint (Go); use `/inference/openai/v1` for balance |
+| `OPENCODE_MODEL` | `deepseek-v4.1-flash` | OpenCode model |
+| `WHISPER_PROVIDER` | `faster-whisper` | `faster-whisper` (local) or `openai` |
 | `FASTER_WHISPER_MODEL` | `large-v3-turbo` | `tiny`, `base`, `small`, `medium`, `large-v2`, `large-v3`, `large-v3-turbo` |
-| `FASTER_WHISPER_DEVICE` | `cpu` | `cpu` albo `cuda` |
-| `FASTER_WHISPER_COMPUTE_TYPE` | `int8` | `int8` (szybko na CPU) albo `float32`/`float16` |
-| `OPENAI_WHISPER_MODEL` | `whisper-1` | Tylko gdy `WHISPER_PROVIDER=openai` |
-| `DATABASE_URL` | `sqlite+aiosqlite:///./data/aiplanner.db` | Baza danych |
-| `CORS_ORIGINS` | `http://localhost:5173` | Lista originów po przecinku |
-| `LOG_LEVEL` | `INFO` | Poziom logów (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
+| `FASTER_WHISPER_DEVICE` | `cpu` | `cpu` or `cuda` |
+| `FASTER_WHISPER_COMPUTE_TYPE` | `int8` | `int8` (fast on CPU) or `float32`/`float16` |
+| `OPENAI_WHISPER_MODEL` | `whisper-1` | Only when `WHISPER_PROVIDER=openai` |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./data/aiplanner.db` | Database |
+| `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated origins |
+| `LOG_LEVEL` | `INFO` | Log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 
-Docker ustawia dodatkowo `HF_HOME=/app/models` (cache modelu Whisper w wolumenie
-`whisper_models`) — to nie jest zmienna `Settings`.
+Docker additionally sets `HF_HOME=/app/models` (Whisper model cache in the
+`whisper_models` volume) — that is not a `Settings` variable.
 
-## Struktura projektu
+## Project structure
 
 ```
 AIPlanner/
 ├── docker-compose.yml
 ├── .env.example
 ├── README.md
+├── README.pl.md
 ├── backend/
 │   ├── Dockerfile
 │   ├── requirements.txt
@@ -377,15 +398,20 @@ AIPlanner/
 │   ├── schemas/
 │   │   ├── __init__.py
 │   │   ├── task.py
+│   │   ├── profile.py
+│   │   ├── report.py
 │   │   └── websocket.py
 │   ├── services/
 │   │   ├── __init__.py
 │   │   ├── whisper_service.py
 │   │   ├── langchain_service.py
+│   │   ├── report_service.py
 │   │   └── task_analyzer.py
 │   └── routers/
 │       ├── __init__.py
 │       ├── tasks.py
+│       ├── profiles.py
+│       ├── reports.py
 │       ├── config.py
 │       └── websocket.py
 ├── frontend/
@@ -406,19 +432,22 @@ AIPlanner/
 │       │   └── api.ts
 │       ├── hooks/
 │       │   ├── useWebSocket.ts
-│       │   └── useAudio.ts
+│       │   ├── useAudio.ts
+│       │   └── useSummaryReport.ts
 │       └── components/
 │           ├── TaskList.tsx
 │           ├── TaskItem.tsx
+│           ├── ProfilesBar.tsx
 │           ├── AudioRecorder.tsx
 │           ├── LiveDashboard.tsx
 │           ├── TranscriptView.tsx
+│           ├── SummaryPanel.tsx
 │           └── ConfigPanel.tsx
 └── data/
     └── .gitkeep
 ```
 
-Elementy dodane w ramach porządków: `backend/tests/` (pytest), `backend/ruff.toml`,
-`backend/requirements-dev.txt`, `frontend/src/lib/` (logika z testami vitest),
-`.github/workflows/ci.yml` (lint/test/build/Docker) oraz `.dockerignore` dla obu
-obrazów.
+Added during the cleanup: `backend/tests/` (pytest), `backend/ruff.toml`,
+`backend/requirements-dev.txt`, `frontend/src/lib/` (logic with vitest tests),
+`.github/workflows/ci.yml` (lint/test/build/Docker), and `.dockerignore` for both
+images.
