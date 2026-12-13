@@ -43,6 +43,7 @@ export default {
         muted: "rgb(var(--muted) / <alpha-value>)",
         faint: "rgb(var(--faint) / <alpha-value>)",
         line: "rgb(var(--line) / <alpha-value>)",
+        scrim: "rgb(var(--scrim) / <alpha-value>)",
       },
       fontFamily: {
         display: [

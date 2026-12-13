@@ -84,6 +84,32 @@ export interface LLMConfigUpdate {
   model?: string;
 }
 
+// ===== Summary reports =====
+
+export interface ReportRequest {
+  language: Language;
+  transcript: string;
+  profile_id?: string;
+}
+
+export interface ReportCompletedTask {
+  task: string;
+  outcome: string;
+}
+
+export interface ReportResult {
+  title: string;
+  overview: string;
+  key_points: string[];
+  completed: ReportCompletedTask[];
+  open_items: string[];
+  closing: string;
+  generated_at: string;
+  filename_base: string;
+  pdf_base64: string;
+  txt: string;
+}
+
 // ===== WebSocket Message Types =====
 
 export type WSClientMessageType =

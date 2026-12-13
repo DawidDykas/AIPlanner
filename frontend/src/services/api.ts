@@ -15,6 +15,8 @@ import type {
   TaskUpdate,
   LLMConfig,
   LLMConfigUpdate,
+  ReportRequest,
+  ReportResult,
 } from "@/types";
 
 const API_BASE = "/api";
@@ -146,6 +148,24 @@ export async function updateLLMConfig(
 ): Promise<LLMConfig> {
   return apiFetch<LLMConfig>("/config/llm", {
     method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+// ===== Summary reports API =====
+
+/**
+ * Generate a session summary from the transcript and profile tasks.
+ *
+ * POST /api/reports/summary
+ *
+ * @returns The summary content plus PDF (base64) and plain text.
+ */
+export async function generateSummary(
+  data: ReportRequest
+): Promise<ReportResult> {
+  return apiFetch<ReportResult>("/reports/summary", {
+    method: "POST",
     body: JSON.stringify(data),
   });
 }

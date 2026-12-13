@@ -18,6 +18,7 @@ import { TaskList } from "@/components/TaskList";
 import { ProfilesBar } from "@/components/ProfilesBar";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { TranscriptView } from "@/components/TranscriptView";
+import { SummaryPanel } from "@/components/SummaryPanel";
 import { LiveDashboard } from "@/components/LiveDashboard";
 import { ConfigPanel } from "@/components/ConfigPanel";
 import type {
@@ -42,10 +43,13 @@ export function App() {
   const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
   const [profilesVersion, setProfilesVersion] = useState(0);
   const [tasksRefreshKey, setTasksRefreshKey] = useState(0);
+  // Full session transcript, kept for the summary report.
+  const [transcripts, setTranscripts] = useState<string[]>([]);
 
   // Handle WebSocket messages
   const handleTranscript = useCallback((msg: WSTranscript) => {
-    console.log("Transcript:", msg.text);
+    const text = msg.text.trim();
+    if (text) setTranscripts((prev) => [...prev, text]);
   }, []);
 
   const handleTaskUpdate = useCallback((msg: WSTaskUpdate) => {
@@ -241,6 +245,11 @@ export function App() {
             <TranscriptView
               transcript={lastTranscript}
               progress={lastProgress}
+            />
+            <SummaryPanel
+              transcripts={transcripts}
+              profileId={activeProfileId}
+              hasTasks={taskStats.total > 0}
             />
           </div>
 
