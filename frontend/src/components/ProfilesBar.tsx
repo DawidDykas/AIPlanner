@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Plus, RotateCcw, Trash2 } from "lucide-react";
 import { useLanguage } from "@/lib/language";
+import { taskCountLabel } from "@/lib/plural";
 import {
   createProfile,
   deleteProfile,
@@ -30,7 +31,7 @@ export function ProfilesBar({
   onReset,
   version,
 }: ProfilesBarProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [profiles, setProfiles] = useState<TaskProfile[]>([]);
   const [name, setName] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -147,7 +148,7 @@ export function ProfilesBar({
                 )}
               </span>
               <span className="block font-mono text-[9px] tabular-nums text-faint">
-                {t("profiles.count", { count: profile.task_count })}
+                {taskCountLabel(profile.task_count, language)}
               </span>
             </button>
           );

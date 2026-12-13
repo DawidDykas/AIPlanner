@@ -9,6 +9,7 @@ import { CheckCircle2 } from "lucide-react";
 import { clsx } from "clsx";
 import { useLanguage } from "@/lib/language";
 import { progressKey } from "@/lib/i18n";
+import { taskCountLabel } from "@/lib/plural";
 import type { WSTaskUpdate, WSAnalysisProgress, TaskStatus } from "@/types";
 
 interface LiveDashboardProps {
@@ -40,7 +41,7 @@ export function LiveDashboard({
   totalTasks,
   completedTasks,
 }: LiveDashboardProps) {
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [recentUpdates, setRecentUpdates] = useState<AnimatedTask[]>([]);
 
   // Add new task updates to the list
@@ -129,7 +130,7 @@ export function LiveDashboard({
           />
         </div>
         <div className="mt-1.5 flex justify-between font-mono text-[10px] text-faint">
-          <span>{t("dashboard.tasks", { completed: completedTasks, total: totalTasks })}</span>
+          <span>{completedTasks} / {taskCountLabel(totalTasks, language)}</span>
           <span>{t("dashboard.completed", { percent: Math.round(progressPercent) })}</span>
         </div>
       </div>
