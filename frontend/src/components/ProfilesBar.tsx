@@ -157,6 +157,9 @@ export function ProfilesBar({
 
       <div className="mt-2 flex gap-1.5">
         <input
+          id="new-profile-name"
+          name="new-profile-name"
+          aria-label={t("profiles.newPlaceholder")}
           value={name}
           onChange={(event) => setName(event.target.value)}
           placeholder={t("profiles.newPlaceholder")}
