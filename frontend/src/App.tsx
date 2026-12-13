@@ -15,6 +15,7 @@ import { useLanguage } from "@/lib/language";
 import { useTheme } from "@/lib/theme";
 import { buildWebSocketUrl } from "@/lib/wsUrl";
 import { TaskList } from "@/components/TaskList";
+import { ProfilesBar } from "@/components/ProfilesBar";
 import { AudioRecorder } from "@/components/AudioRecorder";
 import { TranscriptView } from "@/components/TranscriptView";
 import { LiveDashboard } from "@/components/LiveDashboard";
@@ -38,6 +39,9 @@ export function App() {
     total: 0,
     completed: 0,
   });
+  const [activeProfileId, setActiveProfileId] = useState<string | null>(null);
+  const [profilesVersion, setProfilesVersion] = useState(0);
+  const [tasksRefreshKey, setTasksRefreshKey] = useState(0);
 
   // Handle WebSocket messages
   const handleTranscript = useCallback((msg: WSTranscript) => {
@@ -89,9 +93,21 @@ export function App() {
     onStatus: handleStatus,
   });
 
+  const handleProfileSelect = useCallback((id: string) => {
+    setActiveProfileId(id);
+  }, []);
+
+  const handleProfileReset = useCallback(() => {
+    setTasksRefreshKey((value) => value + 1);
+  }, []);
+
+  const handleTasksChanged = useCallback(() => {
+    setProfilesVersion((value) => value + 1);
+  }, []);
+
   const handleStartListening = useCallback(() => {
-    send(buildStartListening(taskListId, language));
-  }, [send, taskListId, language]);
+    send(buildStartListening(taskListId, language, activeProfileId ?? undefined));
+  }, [send, taskListId, language, activeProfileId]);
 
   const handleStopListening = useCallback(() => {
     send({ type: "stop_listening" });
@@ -109,9 +125,19 @@ export function App() {
     if (previousLanguage.current === language) return;
     previousLanguage.current = language;
     if (listeningRef.current) {
-      send(buildStartListening(taskListId, language));
+      send(buildStartListening(taskListId, language, activeProfileId ?? undefined));
     }
-  }, [language, send, taskListId]);
+  }, [language, send, taskListId, activeProfileId]);
+
+  // Switching profile mid-session re-targets the analysis to its tasks.
+  const previousProfile = useRef(activeProfileId);
+  useEffect(() => {
+    if (previousProfile.current === activeProfileId) return;
+    previousProfile.current = activeProfileId;
+    if (listeningRef.current) {
+      send(buildStartListening(taskListId, language, activeProfileId ?? undefined));
+    }
+  }, [activeProfileId, language, send, taskListId]);
 
   return (
     <div className="min-h-screen bg-ink-950 text-paper">
@@ -187,7 +213,19 @@ export function App() {
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Left column: Task list */}
           <div className="lg:col-span-4">
-            <TaskList taskUpdate={lastTaskUpdate} onStatsChange={handleStatsChange} />
+            <ProfilesBar
+              activeId={activeProfileId}
+              onSelect={handleProfileSelect}
+              onReset={handleProfileReset}
+              version={profilesVersion}
+            />
+            <TaskList
+              profileId={activeProfileId}
+              refreshKey={tasksRefreshKey}
+              taskUpdate={lastTaskUpdate}
+              onStatsChange={handleStatsChange}
+              onTasksChanged={handleTasksChanged}
+            />
           </div>
 
           {/* Center column: Audio + Transcript */}

@@ -11,7 +11,6 @@
 import { useState, useCallback, useEffect } from "react";
 import { Plus, ListChecks } from "lucide-react";
 import { TaskItem } from "./TaskItem";
-import { ProfilesPanel } from "./ProfilesPanel";
 import type { Task, TaskStatus, WSTaskUpdate } from "@/types";
 import { applyTaskUpdate, countTaskStats } from "@/lib/tasks";
 import { useLanguage } from "@/lib/language";
@@ -23,32 +22,44 @@ import {
 } from "@/services/api";
 
 interface TaskListProps {
+  /** Profile whose tasks are shown; null while profiles load. */
+  profileId: string | null;
+  /** Bumped after a profile reset to force a reload. */
+  refreshKey: number;
   /** Latest task update pushed over the WebSocket, if any. */
   taskUpdate: WSTaskUpdate | null;
   /** Reports derived counters so the dashboard stays in sync with the list. */
   onStatsChange?: (stats: { total: number; completed: number }) => void;
+  /** Lets the profile list refresh its task counters. */
+  onTasksChanged?: () => void;
 }
 
-export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
+export function TaskList({
+  profileId,
+  refreshKey,
+  taskUpdate,
+  onStatsChange,
+  onTasksChanged,
+}: TaskListProps) {
   const { t } = useLanguage();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskDescription, setNewTaskDescription] = useState("");
   const [isAdding, setIsAdding] = useState(false);
-  const [showProfiles, setShowProfiles] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Load tasks on mount
+  // Reload when the active profile changes or a reset was applied.
   useEffect(() => {
-    loadTasks();
-  }, []);
+    void loadTasks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profileId, refreshKey]);
 
   const loadTasks = async () => {
     try {
       setIsLoading(true);
       setError(null);
-      const response = await fetchTasks();
+      const response = await fetchTasks(profileId ?? undefined);
       setTasks(response.tasks);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("taskList.loadError"));
@@ -65,6 +76,7 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
       const created = await createTask({
         title: newTaskTitle.trim(),
         description: newTaskDescription.trim(),
+        profile_id: profileId ?? undefined,
       });
 
       // Add to local state immediately
@@ -86,20 +98,22 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
       setNewTaskTitle("");
       setNewTaskDescription("");
       setIsAdding(false);
+      onTasksChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("taskList.createError"));
     }
-  }, [newTaskTitle, newTaskDescription, tasks.length, t]);
+  }, [newTaskTitle, newTaskDescription, tasks.length, profileId, onTasksChanged, t]);
 
   const handleDeleteTask = useCallback(async (taskId: string) => {
     try {
       setError(null);
       await deleteTask(taskId);
       setTasks((prev) => prev.filter((t) => t.id !== taskId));
+      onTasksChanged?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("taskList.deleteError"));
     }
-  }, [t]);
+  }, [onTasksChanged, t]);
 
   const handleToggleTask = useCallback(
     async (taskId: string) => {
@@ -158,25 +172,14 @@ export function TaskList({ taskUpdate, onStatsChange }: TaskListProps) {
             </span>
           </p>
         </div>
-        <div className="flex items-center gap-3 pb-0.5">
-          <button
-            onClick={() => setShowProfiles((value) => !value)}
-            aria-expanded={showProfiles}
-            className="font-mono text-[10px] uppercase tracking-widest text-muted transition-colors hover:text-paper"
-          >
-            {t("profiles.title")}
-          </button>
-          <button
-            onClick={() => setIsAdding(true)}
-            className="flex items-center gap-1 font-mono text-[10px] uppercase tracking-widest text-primary-300 transition-colors hover:text-primary-200"
-          >
-            <Plus size={12} />
-            {t("taskList.add")}
-          </button>
-        </div>
+        <button
+          onClick={() => setIsAdding(true)}
+          className="flex items-center gap-1 pb-0.5 font-mono text-[10px] uppercase tracking-widest text-primary-300 transition-colors hover:text-primary-200"
+        >
+          <Plus size={12} />
+          {t("taskList.add")}
+        </button>
       </div>
-
-      {showProfiles && <ProfilesPanel onReset={loadTasks} />}
 
       {/* Progress */}
       {tasks.length > 0 && (

@@ -25,6 +25,7 @@ export interface TaskCreate {
   title: string;
   description?: string;
   order?: number;
+  profile_id?: string;
 }
 
 export interface TaskUpdate {
@@ -60,24 +61,13 @@ export interface TaskReorderRequest {
 export interface TaskProfile {
   id: string;
   name: string;
+  is_default: boolean;
   task_count: number;
   created_at: string;
 }
 
 export interface ProfileListResponse {
   profiles: TaskProfile[];
-}
-
-export interface ProfileItem {
-  title: string;
-  description: string;
-}
-
-export interface ProfileDetail {
-  id: string;
-  name: string;
-  items: ProfileItem[];
-  created_at: string;
 }
 
 // ===== LLM Config Types =====
@@ -122,6 +112,7 @@ export interface WSStartListening {
   type: "start_listening";
   task_list_id: string;
   language: Language;
+  profile_id?: string;
 }
 
 export interface WSStopListening {

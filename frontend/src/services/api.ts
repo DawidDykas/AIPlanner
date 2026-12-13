@@ -10,8 +10,6 @@ import type {
   TaskCreateResponse,
   TaskListResponse,
   TaskProfile,
-  ProfileDetail,
-  ProfileItem,
   ProfileListResponse,
   TaskReorderRequest,
   TaskUpdate,
@@ -55,24 +53,16 @@ async function apiFetch<T>(
 // ===== Task API =====
 
 /**
- * Fetch all tasks.
+ * Fetch tasks, optionally scoped to one profile.
  *
- * GET /api/tasks
- *
- * @returns Promise<TaskListResponse> with tasks array and total count
+ * GET /api/tasks?profile_id=...
  */
-export async function fetchTasks(): Promise<TaskListResponse> {
-  return apiFetch<TaskListResponse>("/tasks");
+export async function fetchTasks(profileId?: string): Promise<TaskListResponse> {
+  const query = profileId ? `?profile_id=${encodeURIComponent(profileId)}` : "";
+  return apiFetch<TaskListResponse>(`/tasks${query}`);
 }
 
-/**
- * Create a new task.
- *
- * POST /api/tasks
- *
- * @param data - Task creation payload
- * @returns Promise<TaskCreateResponse> with created task id and status
- */
+/** Create a task, optionally inside a specific profile. */
 export async function createTask(data: TaskCreate): Promise<TaskCreateResponse> {
   return apiFetch<TaskCreateResponse>("/tasks", {
     method: "POST",
@@ -80,27 +70,7 @@ export async function createTask(data: TaskCreate): Promise<TaskCreateResponse> 
   });
 }
 
-/**
- * Fetch a single task by ID.
- *
- * GET /api/tasks/:id
- *
- * @param id - Task UUID
- * @returns Promise<Task> with full task details
- */
-export async function fetchTask(id: string): Promise<Task> {
-  return apiFetch<Task>(`/tasks/${id}`);
-}
-
-/**
- * Partially update a task.
- *
- * PATCH /api/tasks/:id
- *
- * @param id - Task UUID
- * @param data - Fields to update
- * @returns Promise<Task> with updated task
- */
+/** Update a task with partial data. */
 export async function updateTask(
   id: string,
   data: TaskUpdate
@@ -111,27 +81,12 @@ export async function updateTask(
   });
 }
 
-/**
- * Delete a task.
- *
- * DELETE /api/tasks/:id
- *
- * @param id - Task UUID
- */
+/** Delete a task. */
 export async function deleteTask(id: string): Promise<void> {
-  return apiFetch<void>(`/tasks/${id}`, {
-    method: "DELETE",
-  });
+  return apiFetch<void>(`/tasks/${id}`, { method: "DELETE" });
 }
 
-/**
- * Reorder tasks.
- *
- * POST /api/tasks/reorder
- *
- * @param data - Reorder request with task IDs and new positions
- * @returns Promise<TaskListResponse> with reordered tasks
- */
+/** Reorder tasks by explicit positions. */
 export async function reorderTasks(
   data: TaskReorderRequest
 ): Promise<TaskListResponse> {
@@ -143,80 +98,27 @@ export async function reorderTasks(
 
 // ===== Profiles API =====
 
-/** List saved task-list snapshots. */
+/** List profiles with task counts, Default first. */
 export async function fetchProfiles(): Promise<ProfileListResponse> {
   return apiFetch<ProfileListResponse>("/profiles");
 }
 
-/** Snapshot the current task list under a name. */
-export async function createProfile(
-  name: string,
-  items?: ProfileItem[]
-): Promise<TaskProfile> {
-  const body = items === undefined ? { name } : { name, items };
+/** Create an empty profile. */
+export async function createProfile(name: string): Promise<TaskProfile> {
   return apiFetch<TaskProfile>("/profiles", {
     method: "POST",
-    body: JSON.stringify(body),
-  });
-}
-
-/** Load a profile with its editable items. */
-export async function fetchProfile(id: string): Promise<ProfileDetail> {
-  return apiFetch<ProfileDetail>(`/profiles/${id}`);
-}
-
-/** Rename a profile. */
-export async function updateProfile(
-  id: string,
-  name: string
-): Promise<ProfileDetail> {
-  return apiFetch<ProfileDetail>(`/profiles/${id}`, {
-    method: "PATCH",
     body: JSON.stringify({ name }),
   });
 }
 
-/** Append an item to a profile. */
-export async function addProfileItem(
-  id: string,
-  item: ProfileItem
-): Promise<ProfileDetail> {
-  return apiFetch<ProfileDetail>(`/profiles/${id}/items`, {
-    method: "POST",
-    body: JSON.stringify(item),
-  });
-}
-
-/** Edit a profile item by position. */
-export async function updateProfileItem(
-  id: string,
-  index: number,
-  item: Partial<ProfileItem>
-): Promise<ProfileDetail> {
-  return apiFetch<ProfileDetail>(`/profiles/${id}/items/${index}`, {
-    method: "PATCH",
-    body: JSON.stringify(item),
-  });
-}
-
-/** Remove a profile item by position. */
-export async function deleteProfileItem(
-  id: string,
-  index: number
-): Promise<ProfileDetail> {
-  return apiFetch<ProfileDetail>(`/profiles/${id}/items/${index}`, {
-    method: "DELETE",
-  });
-}
-
-/** Replace the task list with a saved profile. */
-export async function resetProfile(id: string): Promise<TaskListResponse> {
-  return apiFetch<TaskListResponse>(`/profiles/${id}/reset`, { method: "POST" });
-}
-
-/** Delete a saved profile. */
+/** Delete a profile and all of its tasks. */
 export async function deleteProfile(id: string): Promise<void> {
   return apiFetch<void>(`/profiles/${id}`, { method: "DELETE" });
+}
+
+/** Reset progress for every task in a profile. */
+export async function resetProfile(id: string): Promise<TaskListResponse> {
+  return apiFetch<TaskListResponse>(`/profiles/${id}/reset`, { method: "POST" });
 }
 
 // ===== Config API =====
