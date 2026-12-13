@@ -155,3 +155,35 @@ def test_websocket_start_listening_scopes_to_the_profile() -> None:
             })
             error = websocket.receive_json()
             assert error["code"] == "PROFILE_NOT_FOUND"
+
+
+def test_create_task_endpoint_accepts_profile_id() -> None:
+    """The UI adds tasks via POST /api/tasks with profile_id, not the nested route."""
+    with TestClient(app) as client:
+        default_id = _profiles(client)[0]["id"]
+        profile = client.post(
+            "/api/profiles", json={"name": "Endpoint"}
+        ).json()
+
+        created = client.post(
+            "/api/tasks",
+            json={"title": "Via endpoint", "profile_id": profile["id"]},
+        )
+        assert created.status_code == 201
+
+        scoped = client.get(
+            f"/api/profiles/{profile['id']}/tasks"
+        ).json()["tasks"]
+        assert [task["title"] for task in scoped] == ["Via endpoint"]
+
+        default_tasks = client.get(
+            "/api/tasks", params={"profile_id": default_id}
+        ).json()["tasks"]
+        assert default_tasks == []
+
+        fallback = client.post("/api/tasks", json={"title": "Fallback"})
+        assert fallback.status_code == 201
+        default_tasks = client.get(
+            "/api/tasks", params={"profile_id": default_id}
+        ).json()["tasks"]
+        assert [task["title"] for task in default_tasks] == ["Fallback"]
