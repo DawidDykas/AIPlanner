@@ -89,11 +89,11 @@ jobs:
         with:
           context: ./backend
           push: false
-          tags: aiplanner-backend:ci
+          tags: meetmind-backend:ci
 
       - name: Build frontend image
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
           push: false
-          tags: aiplanner-frontend:ci
+          tags: meetmind-frontend:ci

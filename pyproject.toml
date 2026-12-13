@@ -1,7 +1,7 @@
 [project]
-name = "aiplanner"
+name = "meetmind"
 version = "0.1.0"
-description = "AI Planner - LangChain audio task tracker (backend: backend/, frontend: frontend/)"
+description = "MeetMind - LangChain audio task tracker (backend: backend/, frontend: frontend/)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

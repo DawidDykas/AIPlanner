@@ -1,4 +1,4 @@
-# Ruff configuration for the AI Planner backend.
+# Ruff configuration for the MeetMind backend.
 # Run: ruff check .   (autofix: ruff check --fix .)
 
 target-version = "py311"

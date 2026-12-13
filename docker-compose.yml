@@ -1,4 +1,4 @@
-# AI Planner - Docker Compose
+# MeetMind - Docker Compose
 #
 # Services:
 #   backend  - FastAPI + LangChain + local Whisper (port 8000)
@@ -12,7 +12,7 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
-    container_name: ai-planner-backend
+    container_name: meetmind-backend
     ports:
       - "${BACKEND_PORT:-8000}:8000"
     volumes:
@@ -23,7 +23,7 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: sqlite+aiosqlite:///./data/aiplanner.db
+      DATABASE_URL: sqlite+aiosqlite:///./data/meetmind.db
       CORS_ORIGINS: http://localhost:5173
       HF_HOME: /app/models
     restart: unless-stopped
@@ -38,7 +38,7 @@ services:
     build:
       context: ./frontend
       dockerfile: Dockerfile
-    container_name: ai-planner-frontend
+    container_name: meetmind-frontend
     ports:
       - "${FRONTEND_PORT:-5173}:5173"
     environment:

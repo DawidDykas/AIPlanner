@@ -1,5 +1,5 @@
 /**
- * REST API client for the AI Planner backend.
+ * REST API client for the MeetMind backend.
  *
  * All functions return typed promises matching the backend Pydantic schemas.
  */

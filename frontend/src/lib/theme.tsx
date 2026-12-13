@@ -17,7 +17,7 @@ import {
 
 export type Theme = "dark" | "light";
 
-export const THEME_KEY = "aiplanner.theme";
+export const THEME_KEY = "meetmind.theme";
 
 export function getStoredTheme(): Theme {
   try {

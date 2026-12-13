@@ -244,7 +244,7 @@ export const TRANSLATIONS: Record<Language, Record<TranslationKey, string>> = {
   en,
 };
 
-export const STORAGE_KEY = "aiplanner.language";
+export const STORAGE_KEY = "meetmind.language";
 
 const PROGRESS_KEYS: Record<string, TranslationKey> = {
   transcribing: "progress.transcribing",

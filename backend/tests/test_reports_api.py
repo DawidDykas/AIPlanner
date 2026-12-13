@@ -65,7 +65,7 @@ def test_generate_summary_returns_pdf_and_text(client: TestClient) -> None:
     assert body["title"] == "Architektura systemu"
     assert body["key_points"] == FAKE_SUMMARY["key_points"]
     assert body["completed"][0]["task"] == "Omów architekturę"
-    assert body["filename_base"].startswith("aiplanner-summary-")
+    assert body["filename_base"].startswith("meetmind-summary-")
     assert body["filename_base"].endswith("")
 
     pdf = base64.b64decode(body["pdf_base64"])

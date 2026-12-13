@@ -18,12 +18,12 @@ def test_settings_are_immutable() -> None:
 
 
 def test_data_dir_is_derived_from_sqlite_url() -> None:
-    settings = Settings(database_url="sqlite+aiosqlite:////tmp/aiplanner/db.sqlite")
-    assert settings.data_dir == Path("/tmp/aiplanner")
+    settings = Settings(database_url="sqlite+aiosqlite:////tmp/meetmind/db.sqlite")
+    assert settings.data_dir == Path("/tmp/meetmind")
 
 
 def test_data_dir_supports_relative_paths() -> None:
-    settings = Settings(database_url="sqlite+aiosqlite:///./data/aiplanner.db")
+    settings = Settings(database_url="sqlite+aiosqlite:///./data/meetmind.db")
     assert settings.data_dir == Path("data")
 
 

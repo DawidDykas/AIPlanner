@@ -230,7 +230,7 @@ class LangChainService:
                 max_tokens=2000,
                 default_headers={
                     "x-opencode-session": self._session_id,
-                    "User-Agent": "aiplanner/0.1",
+                    "User-Agent": "meetmind/0.1",
                 },
             )
         else:

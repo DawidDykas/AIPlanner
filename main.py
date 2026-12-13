@@ -1,5 +1,5 @@
 def main():
-    print("Hello from aiplanner!")
+    print("Hello from meetmind!")
 
 
 if __name__ == "__main__":

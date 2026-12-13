@@ -15,7 +15,7 @@ def test_root_returns_ok() -> None:
     with TestClient(app) as client:
         response = client.get("/")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "service": "ai-planner"}
+    assert response.json() == {"status": "ok", "service": "meetmind"}
 
 
 def test_health_reports_providers() -> None:

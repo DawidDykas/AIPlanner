@@ -1,4 +1,4 @@
-# AI Planner - LangChain Audio Task Tracker
+# MeetMind - LangChain Audio Task Tracker
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" alt="Python 3.11">
@@ -10,13 +10,13 @@
   <img src="https://img.shields.io/badge/Whisper-large--v3--turbo-412991?logo=openai&logoColor=white" alt="faster-whisper">
 </p>
 
-A LangChain-based AI planner that listens to a conversation or presentation through
+MeetMind is a LangChain-based app that listens to a conversation or presentation through
 the microphone, transcribes the audio with Whisper, analyzes the transcript against a
 task list with an LLM, and updates task status on the frontend in real time.
 
 Polish version: [README.pl.md](README.pl.md)
 
-![AI Planner interface](docs/screenshot-en.png)
+![MeetMind interface](docs/screenshot-en.png)
 
 *Profile with tasks, live transcript, status panel and a generated session report.*
 
@@ -275,7 +275,7 @@ styled PDF (A4, Unicode — Polish diacritics) and as a `.txt` file.
 - Either the transcript **or** profile tasks are enough (without a recording the
   report describes the task list state).
 - The panel can be resized: three heights (`C`/`N`/`T`) plus a full-screen mode.
-- Downloads: `aiplanner-summary-<date>.pdf` and `.txt`.
+- Downloads: `meetmind-summary-<date>.pdf` and `.txt`.
 
 The PDF requires a Unicode font — the Docker image installs `fonts-liberation`
 (Liberation Sans / DejaVu Sans are also detected locally).
@@ -328,7 +328,7 @@ All variables are optional except the key required by the selected provider.
 | `FASTER_WHISPER_DEVICE` | `cpu` | `cpu` or `cuda` |
 | `FASTER_WHISPER_COMPUTE_TYPE` | `int8` | `int8` (fast on CPU) or `float32`/`float16` |
 | `OPENAI_WHISPER_MODEL` | `whisper-1` | Only when `WHISPER_PROVIDER=openai` |
-| `DATABASE_URL` | `sqlite+aiosqlite:///./data/aiplanner.db` | Database |
+| `DATABASE_URL` | `sqlite+aiosqlite:///./data/meetmind.db` | Database |
 | `CORS_ORIGINS` | `http://localhost:5173` | Comma-separated origins |
 | `LOG_LEVEL` | `INFO` | Log level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 
@@ -338,7 +338,7 @@ Docker additionally sets `HF_HOME=/app/models` (Whisper model cache in the
 ## Project structure
 
 ```
-AIPlanner/
+MeetMind/
 ├── docker-compose.yml
 ├── .env.example
 ├── README.md

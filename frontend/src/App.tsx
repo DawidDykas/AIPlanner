@@ -165,11 +165,11 @@ export function App() {
         <div className="mx-auto flex h-14 max-w-[1400px] items-center justify-between px-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3">
             <span className="grid h-7 w-7 place-items-center rounded-md border border-primary-500/40 bg-primary-500/10 font-display text-[13px] font-bold text-primary-300">
-              A/
+              M/
             </span>
             <div className="leading-tight">
               <h1 className="font-display text-[15px] font-semibold tracking-tight text-paper">
-                AI Planner
+                MeetMind
               </h1>
               <span className="label-micro hidden whitespace-nowrap sm:block">
                 LangChain · 0.1

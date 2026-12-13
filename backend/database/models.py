@@ -1,4 +1,4 @@
-"""SQLAlchemy ORM models for the AI Planner."""
+"""SQLAlchemy ORM models for the MeetMind."""
 
 from __future__ import annotations
 

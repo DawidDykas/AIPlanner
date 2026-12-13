@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 # Isolate tests from any real database / provider configuration.
-_TEST_DB = Path(tempfile.gettempdir()) / "aiplanner_pytest.db"
+_TEST_DB = Path(tempfile.gettempdir()) / "meetmind_pytest.db"
 _TEST_DB.unlink(missing_ok=True)
 os.environ["DATABASE_URL"] = f"sqlite+aiosqlite:///{_TEST_DB}"
 # Dummy keys let the app pass startup validation; providers are faked in tests.

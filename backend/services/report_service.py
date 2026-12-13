@@ -71,7 +71,7 @@ _FONTS: dict[str, str] | None = None
 
 _LABELS = {
     "pl": {
-        "kicker": "AI PLANNER · RAPORT SESJI",
+        "kicker": "MEETMIND · RAPORT SESJI",
         "overview": "Podsumowanie",
         "points": "Najważniejsze punkty",
         "completed": "Ukończone zadania",
@@ -84,7 +84,7 @@ _LABELS = {
         "tasks": "Zadania",
     },
     "en": {
-        "kicker": "AI PLANNER · SESSION REPORT",
+        "kicker": "MEETMIND · SESSION REPORT",
         "overview": "Summary",
         "points": "Key points",
         "completed": "Completed tasks",
@@ -127,7 +127,7 @@ def _resolve_fonts() -> dict[str, str]:
     for role, candidates in _FONT_CANDIDATES.items():
         for path in candidates:
             try:
-                name = f"AIPlanner-{role}"
+                name = f"MeetMind-{role}"
                 pdfmetrics.registerFont(TTFont(name, path))
                 resolved[role] = name
                 break
@@ -310,7 +310,7 @@ def build_pdf(summary: dict[str, Any], meta: ReportMeta | None = None) -> bytes:
         topMargin=24 * mm,
         bottomMargin=22 * mm,
         title=summary["title"],
-        author="AI Planner",
+        author="MeetMind",
         subject=labels["kicker"],
     )
     width = A4[0] - 2 * margin
@@ -378,7 +378,7 @@ def build_pdf(summary: dict[str, Any], meta: ReportMeta | None = None) -> bytes:
         canvas.line(margin, 16 * mm, page_width - margin, 16 * mm)
         canvas.setFont(fonts["regular"], 8)
         canvas.setFillColor(MUTED)
-        canvas.drawString(margin, 11 * mm, "AI Planner")
+        canvas.drawString(margin, 11 * mm, "MeetMind")
         canvas.drawRightString(
             page_width - margin,
             11 * mm,
@@ -433,5 +433,5 @@ def build_text(summary: dict[str, Any], meta: ReportMeta | None = None) -> str:
         lines.append("")
 
     lines.append("—" * 40)
-    lines.append("AI Planner")
+    lines.append("MeetMind")
     return "\n".join(lines).strip() + "\n"

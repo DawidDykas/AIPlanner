@@ -81,7 +81,7 @@ class Settings(BaseSettings):
 
     # --- Application ---
     database_url: str = Field(
-        default="sqlite+aiosqlite:///./data/aiplanner.db",
+        default="sqlite+aiosqlite:///./data/meetmind.db",
         description="Async database connection string",
     )
     cors_origins: str = Field(

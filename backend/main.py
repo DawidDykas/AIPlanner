@@ -1,4 +1,4 @@
-"""AI Planner - FastAPI Application Entry Point.
+"""MeetMind - FastAPI Application Entry Point.
 
 Sets up:
 - FastAPI app with lifespan management
@@ -67,7 +67,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     setup_logging(settings.log_level)
     logger = logging.getLogger(__name__)
 
-    logger.info("Starting AI Planner backend")
+    logger.info("Starting MeetMind backend")
     whisper_model = (
         settings.faster_whisper_model
         if settings.whisper_provider == "faster-whisper"
@@ -105,7 +105,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     yield
 
     # Shutdown
-    logger.info("Shutting down AI Planner backend")
+    logger.info("Shutting down MeetMind backend")
     await close_db()
     logger.info("Database connections closed")
 
@@ -124,7 +124,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
 
     app = FastAPI(
-        title="AI Planner",
+        title="MeetMind",
         description=(
             "AI-powered task planner using LangChain. "
             "Listens to conversation via microphone, transcribes with Whisper, "
@@ -161,7 +161,7 @@ def create_app() -> FastAPI:
     @app.get("/", tags=["health"])
     async def root() -> dict[str, str]:
         """Health check endpoint."""
-        return {"status": "ok", "service": "ai-planner"}
+        return {"status": "ok", "service": "meetmind"}
 
     @app.get("/health", tags=["health"])
     async def health_check() -> dict[str, str]:
@@ -170,7 +170,7 @@ def create_app() -> FastAPI:
         langchain = analyzer.langchain if analyzer is not None else None
         return {
             "status": "healthy",
-            "service": "ai-planner",
+            "service": "meetmind",
             "version": "0.1.0",
             "llm_provider": langchain.provider if langchain else settings.llm_provider,
             "model": langchain.model if langchain else settings.llm_model,

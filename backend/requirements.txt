@@ -1,4 +1,4 @@
-# AI Planner - Backend Dependencies
+# MeetMind - Backend Dependencies
 # Python 3.11+
 
 # ===== Core Framework =====

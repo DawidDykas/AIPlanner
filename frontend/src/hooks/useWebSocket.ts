@@ -1,5 +1,5 @@
 /**
- * useWebSocket hook - manages WebSocket connection to the AI Planner backend.
+ * useWebSocket hook - manages WebSocket connection to the MeetMind backend.
  *
  * Handles:
  * - Automatic reconnection with exponential backoff

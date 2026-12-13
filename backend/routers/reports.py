@@ -108,7 +108,7 @@ async def generate_summary_report(
         open_items=summary["open_items"],
         closing=summary["closing"],
         generated_at=generated_at,
-        filename_base=f"aiplanner-summary-{generated_at:%Y%m%d-%H%M}",
+        filename_base=f"meetmind-summary-{generated_at:%Y%m%d-%H%M}",
         pdf_base64=base64.b64encode(pdf_bytes).decode("ascii"),
         txt=txt,
     )
