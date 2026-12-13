@@ -28,6 +28,19 @@ _EXT_MAP = {
     "audio/flac": ".flac",
 }
 
+# Decoder errors raised for chunks that contain no decodable audio (e.g. a
+# silent segment or a header-only blob). They mean "nothing was said", not a
+# server failure, so they must not surface as PROCESSING_FAILED.
+_EMPTY_AUDIO_MARKERS = ("end of file", "invalid data found", "invalid data")
+
+
+def _is_empty_audio_error(exc: Exception) -> bool:
+    """Whether the decoder failed because the chunk had no audio frames."""
+    if type(exc).__name__ in {"EOFError", "InvalidDataError"}:
+        return True
+    message = str(exc).lower()
+    return any(marker in message for marker in _EMPTY_AUDIO_MARKERS)
+
 
 @dataclass(frozen=True)
 class TranscriptionResult:
@@ -207,6 +220,14 @@ class WhisperService:
         try:
             result = await asyncio.to_thread(_transcribe)
         except Exception as e:
+            if _is_empty_audio_error(e):
+                logger.warning("Ignoring empty/undecodable audio chunk: %s", e)
+                return TranscriptionResult(
+                    text="",
+                    language=language,
+                    confidence=0.0,
+                    duration=0.0,
+                )
             logger.error("faster-whisper transcription failed: %s", e)
             raise RuntimeError(f"faster-whisper transcription failed: {e}") from e
 

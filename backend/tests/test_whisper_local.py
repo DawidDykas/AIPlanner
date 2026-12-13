@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import math
 
+import pytest
+
 from config import Settings
 from services.whisper_service import WhisperService
 
@@ -71,3 +73,47 @@ def test_local_transcription_forces_requested_language(monkeypatch) -> None:
     )
 
     assert model.seen_language == "en"
+
+
+class _EmptyAudioModel:
+    def transcribe(self, *_args, **_kwargs):
+        raise EOFError("End of file")
+
+
+class _BrokenModel:
+    def transcribe(self, *_args, **_kwargs):
+        raise ValueError("decoder exploded")
+
+
+def test_empty_audio_chunk_is_not_an_error(monkeypatch) -> None:
+    settings = Settings(
+        whisper_provider="faster-whisper",
+        faster_whisper_model="tiny",
+        openai_api_key="unused",
+    )
+    service = WhisperService(settings)
+    monkeypatch.setattr(service, "_get_local_model", lambda: _EmptyAudioModel())
+
+    result = asyncio.run(
+        service.transcribe_audio_bytes(b"not-an-audio-frame", mime_type="audio/webm")
+    )
+
+    assert result.text == ""
+    assert result.confidence == 0.0
+    assert result.duration == 0.0
+    assert result.language == "pl"
+
+
+def test_real_decoder_failure_still_raises(monkeypatch) -> None:
+    settings = Settings(
+        whisper_provider="faster-whisper",
+        faster_whisper_model="tiny",
+        openai_api_key="unused",
+    )
+    service = WhisperService(settings)
+    monkeypatch.setattr(service, "_get_local_model", lambda: _BrokenModel())
+
+    with pytest.raises(RuntimeError, match="faster-whisper transcription failed"):
+        asyncio.run(
+            service.transcribe_audio_bytes(b"broken", mime_type="audio/webm")
+        )
