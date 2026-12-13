@@ -98,7 +98,7 @@ class TaskAnalyzer:
 
         # Step 1: Transcribe audio with Whisper
         try:
-            transcript = await self._whisper.transcribe_base64(
+            transcript = await self.transcribe_only(
                 audio_b64, mime_type=mime_type, language=language
             )
             logger.info(
@@ -113,28 +113,46 @@ class TaskAnalyzer:
             logger.error("Transcription failed: %s", e)
             raise RuntimeError(f"Transcription failed: {e}") from e
 
-        # Skip analysis if transcription is empty or too short
         # Emit the transcript as soon as it is available, before any LLM work.
         if on_transcript is not None:
             await on_transcript(transcript)
 
-        if len(transcript.text.strip()) < 5:
-            logger.info("Transcription too short, skipping analysis")
-            return {
-                "transcript": transcript,
-                "analysis": None,
-                "task_updates": [],
-            }
+        analysis_result = await self.analyze_transcript(
+            transcript.text,
+            language=language,
+            profile_id=profile_id,
+            on_analysis_start=on_analysis_start,
+        )
+        return {"transcript": transcript, **analysis_result}
 
-        # Step 2: Fetch active tasks from database
+    async def analyze_transcript(
+        self,
+        transcription: str,
+        *,
+        language: str = "pl",
+        profile_id: UUID | None = None,
+        on_analysis_start: ProgressCallback | None = None,
+    ) -> dict[str, Any]:
+        """Run LLM analysis for an already-transcribed chunk.
+
+        Kept separate from transcription so the WebSocket handler can keep
+        transcribing new audio while a slow LLM analysis is still running.
+
+        Returns:
+            Dictionary with ``analysis`` and ``task_updates``.
+
+        Raises:
+            RuntimeError: If the LLM call fails.
+        """
+        if len(transcription.strip()) < 5:
+            logger.info("Transcription too short, skipping analysis")
+            return {"analysis": None, "task_updates": []}
+
+        # Fetch active tasks from database
         active_tasks = await crud.get_active_tasks(profile_id)
         if not active_tasks:
             logger.info("No active tasks to analyze")
-            return {
-                "transcript": transcript,
-                "analysis": None,
-                "task_updates": [],
-            }
+            return {"analysis": None, "task_updates": []}
 
         # Format tasks for LangChain
         task_dicts = [
@@ -147,12 +165,11 @@ class TaskAnalyzer:
             for task in active_tasks
         ]
 
-        # Step 3: Analyze with LangChain
         if on_analysis_start is not None:
             await on_analysis_start()
         try:
             analysis = await self._langchain.analyze_transcription(
-                transcription=transcript.text,
+                transcription=transcription,
                 tasks=task_dicts,
                 language=language,
             )
@@ -160,7 +177,7 @@ class TaskAnalyzer:
             logger.error("LangChain analysis failed: %s", e)
             raise RuntimeError(f"LangChain analysis failed: {e}") from e
 
-        # Step 4: Update database for completed tasks
+        # Update database for completed tasks
         task_updates = []
         for task_result in analysis.results:
             if task_result.completed and task_result.task_id:
@@ -194,11 +211,7 @@ class TaskAnalyzer:
                         "Failed to update task %s: %s", task_result.task_id, e
                     )
 
-        return {
-            "transcript": transcript,
-            "analysis": analysis,
-            "task_updates": task_updates,
-        }
+        return {"analysis": analysis, "task_updates": task_updates}
 
     async def transcribe_only(
         self,

@@ -50,6 +50,8 @@ class ConnectionManager:
         self._processing_locks: weakref.WeakValueDictionary[str, asyncio.Lock] = (
             weakref.WeakValueDictionary()
         )
+        # Whisper is a shared singleton; serialize calls to the model itself.
+        self._transcription_lock = asyncio.Lock()
         # Strong references to background tasks keep them from being garbage
         # collected mid-flight (asyncio only keeps weak refs internally).
         self._background_tasks: set[asyncio.Task[None]] = set()
@@ -143,6 +145,10 @@ class ConnectionManager:
             lock = asyncio.Lock()
             self._processing_locks[task_list_id] = lock
         return lock
+
+    def get_transcription_lock(self) -> asyncio.Lock:
+        """Lock that serializes transcription calls on the shared model."""
+        return self._transcription_lock
 
 
 # Global connection manager
@@ -380,10 +386,11 @@ async def _process_audio_chunk(
     language: str = "pl",
     profile_id: str | None = None,
 ) -> None:
-    """Process an audio chunk through the full pipeline.
+    """Transcribe one chunk, then analyze it when the LLM is free.
 
-    Runs as a background task for each audio chunk.
-    Uses a lock per task_list_id to prevent concurrent analysis.
+    Transcription is deliberately decoupled from the LLM: a slow analysis (or
+    the extra chunk flushed by pause) must never prevent new transcripts from
+    being produced and displayed.
 
     Args:
         websocket: Client WebSocket for sending results
@@ -394,50 +401,71 @@ async def _process_audio_chunk(
         profile_id: Profile whose active tasks are analyzed
     """
     from services.task_analyzer import TaskAnalyzer
-    from services.whisper_service import TranscriptionResult
 
     analyzer: TaskAnalyzer = websocket.app.state.analyzer
-
-    lock = manager.get_processing_lock(task_list_id)
+    analysis_lock = manager.get_processing_lock(task_list_id)
+    transcription_lock = manager.get_transcription_lock()
 
     logger.debug(
         "Processing audio chunk",
         extra={"task_list_id": task_list_id, "bytes": len(audio_b64)},
     )
 
-    if lock.locked():
-        # Skip this chunk if previous one is still processing
+    # Step 1: always transcribe (serialized on the shared Whisper model).
+    try:
+        await _send_json(websocket, {
+            "type": "analysis_progress",
+            "stage": "transcribing",
+            "message": "Transcribing audio...",
+            "progress": 0.2,
+        })
+        async with transcription_lock:
+            transcript = await analyzer.transcribe_only(
+                audio_b64, mime_type="audio/webm", language=language
+            )
+    except Exception as e:
+        logger.error("Audio transcription failed: %s", e)
+        await _send_json(websocket, {
+            "type": "error",
+            "message": "Processing failed. Check server logs.",
+            "code": "PROCESSING_FAILED",
+        })
+        return
+
+    await _send_json(websocket, {
+        "type": "transcript",
+        "text": transcript.text,
+        "timestamp": timestamp,
+        "confidence": transcript.confidence,
+        "language": transcript.language,
+    })
+
+    if len(transcript.text.strip()) < 5:
+        await _send_json(websocket, {
+            "type": "analysis_progress",
+            "stage": "complete",
+            "message": "Analysis complete. 0 task(s) updated.",
+            "progress": 1.0,
+        })
+        return
+
+    # Step 2: analyze only when the previous analysis has finished. Skipping
+    # the LLM never loses the transcript above.
+    if analysis_lock.locked():
         logger.warning(
-            "Skipping audio chunk; previous one still processing",
+            "Skipping LLM analysis; previous one still processing",
             extra={"task_list_id": task_list_id},
         )
         await _send_json(websocket, {
             "type": "analysis_progress",
             "stage": "skipped",
-            "message": "Previous chunk still processing, skipping",
+            "message": "Previous analysis still running, skipping LLM",
             "progress": 0.0,
         })
         return
 
-    async with lock:
+    async with analysis_lock:
         try:
-            # Notify: transcribing
-            await _send_json(websocket, {
-                "type": "analysis_progress",
-                "stage": "transcribing",
-                "message": "Transcribing audio...",
-                "progress": 0.2,
-            })
-
-            async def send_transcript(transcript_result: TranscriptionResult) -> None:
-                await _send_json(websocket, {
-                    "type": "transcript",
-                    "text": transcript_result.text,
-                    "timestamp": timestamp,
-                    "confidence": transcript_result.confidence,
-                    "language": transcript_result.language,
-                })
-
             async def send_analyzing() -> None:
                 await _send_json(websocket, {
                     "type": "analysis_progress",
@@ -446,19 +474,14 @@ async def _process_audio_chunk(
                     "progress": 0.6,
                 })
 
-            result = await analyzer.process_audio_chunk(
-                audio_b64=audio_b64,
-                task_list_id=UUID(task_list_id),
-                mime_type="audio/webm",
+            result = await analyzer.analyze_transcript(
+                transcript.text,
                 language=language,
                 profile_id=UUID(profile_id) if profile_id else None,
-                on_transcript=send_transcript,
                 on_analysis_start=send_analyzing,
             )
-
             task_updates = result["task_updates"]
 
-            # Send task updates
             for update in task_updates:
                 await _send_json(websocket, {
                     "type": "task_update",
@@ -471,14 +494,12 @@ async def _process_audio_chunk(
                     "timestamp": timestamp,
                 })
 
-            # Notify: complete
             await _send_json(websocket, {
                 "type": "analysis_progress",
                 "stage": "complete",
                 "message": f"Analysis complete. {len(task_updates)} task(s) updated.",
                 "progress": 1.0,
             })
-
         except Exception as e:
             logger.error("Audio processing failed: %s", e)
             await _send_json(websocket, {

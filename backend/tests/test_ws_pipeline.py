@@ -6,6 +6,8 @@ audio_chunk -> transcript -> task_update -> complete) runs without network.
 
 from __future__ import annotations
 
+import asyncio
+import threading
 import uuid
 from collections.abc import Iterator
 from typing import Any
@@ -144,3 +146,92 @@ def test_pipeline_reuses_one_analyzer_and_completes_task(
     stored = client.get(f"/api/tasks/{task_id}").json()
     assert stored["status"] == "completed"
     assert stored["confidence"] == 0.9
+
+
+def test_transcription_continues_while_llm_is_busy(monkeypatch) -> None:
+    """A slow LLM analysis must not stop new chunks from being transcribed."""
+    analysis_started = threading.Event()
+    release_analysis = threading.Event()
+    transcribe_calls = {"n": 0}
+
+    with TestClient(app) as client:
+        analyzer = app.state.analyzer
+
+        async def fake_transcribe(
+            audio_data: bytes,
+            *,
+            mime_type: str = "audio/webm",
+            language: str = "pl",
+        ) -> TranscriptionResult:
+            _ = (audio_data, mime_type)
+            transcribe_calls["n"] += 1
+            return TranscriptionResult(
+                text=f"chunk {transcribe_calls['n']} omowilismy architekture",
+                language=language,
+                confidence=0.9,
+                duration=5.0,
+            )
+
+        async def slow_analyze(
+            transcription: str, tasks: list[dict], *, language: str = "pl"
+        ) -> AnalysisResult:
+            _ = language
+            analysis_started.set()
+            await asyncio.to_thread(release_analysis.wait)
+            return _fake_analysis(transcription, tasks)
+
+        monkeypatch.setattr(analyzer._whisper, "transcribe_base64", fake_transcribe)
+        monkeypatch.setattr(
+            analyzer._langchain, "analyze_transcription", slow_analyze
+        )
+
+        client.post("/api/tasks", json={"title": "Architektura"})
+
+        session_id = str(uuid.uuid4())
+        with client.websocket_connect("/ws") as ws:
+            ws.receive_json()  # initial status
+            ws.send_json(
+                {
+                    "type": "start_listening",
+                    "task_list_id": session_id,
+                    "language": "pl",
+                }
+            )
+            ws.receive_json()
+
+            ws.send_json(
+                {
+                    "type": "audio_chunk",
+                    "data": "AAAA",
+                    "task_list_id": session_id,
+                    "timestamp": 0.0,
+                }
+            )
+            # Drain chunk 1 until the LLM has actually started.
+            while True:
+                message = ws.receive_json()
+                if message.get("stage") == "analyzing":
+                    break
+            assert analysis_started.wait(5)
+
+            # The LLM is still blocked; chunk 2 must still be transcribed.
+            ws.send_json(
+                {
+                    "type": "audio_chunk",
+                    "data": "BBBB",
+                    "task_list_id": session_id,
+                    "timestamp": 5.0,
+                }
+            )
+            saw_second_transcript = False
+            while not saw_second_transcript:
+                message = ws.receive_json()
+                if message.get("type") == "transcript" and message.get(
+                    "text", ""
+                ).startswith("chunk 2"):
+                    saw_second_transcript = True
+                if message.get("stage") == "skipped":
+                    break
+
+            release_analysis.set()
+            assert saw_second_transcript
