@@ -55,3 +55,50 @@ def test_reset_unknown_profile_returns_404() -> None:
             "/api/profiles/00000000-0000-0000-0000-000000000000/reset"
         )
     assert response.status_code == 404
+
+
+def test_blank_profile_can_be_edited_and_applied() -> None:
+    with TestClient(app) as client:
+        created = client.post(
+            "/api/profiles", json={"name": "Blank", "items": []}
+        )
+        assert created.status_code == 201
+        profile_id = created.json()["id"]
+        assert created.json()["task_count"] == 0
+
+        detail = client.get(f"/api/profiles/{profile_id}").json()
+        assert detail["items"] == []
+
+        added = client.post(
+            f"/api/profiles/{profile_id}/items",
+            json={"title": "A", "description": "first"},
+        )
+        assert added.status_code == 201
+        assert [item["title"] for item in added.json()["items"]] == ["A"]
+
+        added = client.post(
+            f"/api/profiles/{profile_id}/items", json={"title": "B"}
+        )
+        assert [item["title"] for item in added.json()["items"]] == ["A", "B"]
+
+        edited = client.patch(
+            f"/api/profiles/{profile_id}/items/0",
+            json={"title": "A2", "description": "edited"},
+        )
+        assert edited.status_code == 200
+        assert edited.json()["items"][0] == {
+            "title": "A2",
+            "description": "edited",
+        }
+
+        renamed = client.patch(
+            f"/api/profiles/{profile_id}", json={"name": "Blank 2"}
+        )
+        assert renamed.json()["name"] == "Blank 2"
+
+        removed = client.delete(f"/api/profiles/{profile_id}/items/1")
+        assert [item["title"] for item in removed.json()["items"]] == ["A2"]
+
+        reset = client.post(f"/api/profiles/{profile_id}/reset")
+        assert [task["title"] for task in reset.json()["tasks"]] == ["A2"]
+        assert reset.json()["tasks"][0]["description"] == "edited"

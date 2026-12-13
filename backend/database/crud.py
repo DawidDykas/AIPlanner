@@ -212,34 +212,66 @@ async def get_active_tasks() -> list[Task]:
 # ---------------------------------------------------------------------------
 
 
-async def create_profile(name: str) -> TaskProfile:
-    """Snapshot the current task list under a profile name.
 
-    Raises:
-        ValueError: If the name is blank or the task list is empty.
+def profile_items(profile: TaskProfile) -> list[dict[str, str]]:
+    """Decode and sanitise the stored item list."""
+    try:
+        raw_items = json.loads(profile.tasks_json or "[]")
+    except json.JSONDecodeError:
+        return []
+
+    items: list[dict[str, str]] = []
+    for raw in raw_items:
+        if not isinstance(raw, dict):
+            continue
+        title = str(raw.get("title", "")).strip()
+        if not title:
+            continue
+        items.append({
+            "title": title,
+            "description": str(raw.get("description", "")),
+        })
+    return items
+
+
+def _store_items(profile: TaskProfile, items: list[dict[str, str]]) -> None:
+    profile.tasks_json = json.dumps(items, ensure_ascii=False)
+
+
+async def create_profile(
+    name: str,
+    items: list[dict[str, str]] | None = None,
+) -> TaskProfile:
+    """Create a profile.
+
+    ``items=None`` snapshots the current task list (and rejects an empty one);
+    an explicit list creates an editable profile, including an empty one.
     """
     cleaned = name.strip()
     if not cleaned:
         raise ValueError("Profile name cannot be empty")
 
-    tasks = await get_all_tasks()
-    if not tasks:
-        raise ValueError("Cannot save an empty task list")
-
-    snapshot = [
-        {
-            "title": task.title,
-            "description": task.description,
-            "order": task.order,
-        }
-        for task in tasks
-    ]
+    if items is None:
+        tasks = await get_all_tasks()
+        if not tasks:
+            raise ValueError("Cannot save an empty task list")
+        payload = [
+            {"title": task.title, "description": task.description}
+            for task in tasks
+        ]
+    else:
+        payload = [
+            {
+                "title": str(item.get("title", "")).strip(),
+                "description": str(item.get("description", "")),
+            }
+            for item in items
+            if str(item.get("title", "")).strip()
+        ]
 
     async with get_session() as session:
-        profile = TaskProfile(
-            name=cleaned,
-            tasks_json=json.dumps(snapshot, ensure_ascii=False),
-        )
+        profile = TaskProfile(name=cleaned)
+        _store_items(profile, payload)
         session.add(profile)
         await session.flush()
         await session.refresh(profile)
@@ -264,6 +296,24 @@ async def get_profile(profile_id: UUID) -> TaskProfile | None:
         return result.scalar_one_or_none()
 
 
+async def rename_profile(profile_id: UUID, name: str) -> TaskProfile | None:
+    """Rename a profile. Returns None when it does not exist."""
+    cleaned = name.strip()
+    if not cleaned:
+        raise ValueError("Profile name cannot be empty")
+
+    async with get_session() as session:
+        result = await session.execute(
+            select(TaskProfile).where(TaskProfile.id == str(profile_id))
+        )
+        profile = result.scalar_one_or_none()
+        if profile is None:
+            return None
+        profile.name = cleaned
+        await session.flush()
+        return profile
+
+
 async def delete_profile(profile_id: UUID) -> bool:
     """Delete a profile. Returns True if it existed."""
     async with get_session() as session:
@@ -273,11 +323,37 @@ async def delete_profile(profile_id: UUID) -> bool:
         return bool(result.rowcount)
 
 
-async def reset_from_profile(profile_id: UUID) -> list[Task] | None:
-    """Replace the task list with a profile snapshot.
+async def add_profile_item(
+    profile_id: UUID,
+    title: str,
+    description: str,
+) -> TaskProfile | None:
+    """Append an item to a profile."""
+    async with get_session() as session:
+        result = await session.execute(
+            select(TaskProfile).where(TaskProfile.id == str(profile_id))
+        )
+        profile = result.scalar_one_or_none()
+        if profile is None:
+            return None
 
-    All snapshot tasks are recreated with ``pending`` status, cleared analysis
-    fields and their saved order. Returns None if the profile is missing.
+        items = profile_items(profile)
+        items.append({"title": title.strip(), "description": description})
+        _store_items(profile, items)
+        await session.flush()
+        return profile
+
+
+async def update_profile_item(
+    profile_id: UUID,
+    index: int,
+    title: str | None,
+    description: str | None,
+) -> TaskProfile | None:
+    """Update one item by position.
+
+    Raises:
+        IndexError: If the position does not exist.
     """
     async with get_session() as session:
         result = await session.execute(
@@ -287,19 +363,71 @@ async def reset_from_profile(profile_id: UUID) -> list[Task] | None:
         if profile is None:
             return None
 
-        snapshot = json.loads(profile.tasks_json or "[]")
+        items = profile_items(profile)
+        if index < 0 or index >= len(items):
+            raise IndexError("Profile item not found")
+
+        if title is not None:
+            items[index]["title"] = title.strip()
+        if description is not None:
+            items[index]["description"] = description
+
+        _store_items(profile, items)
+        await session.flush()
+        return profile
+
+
+async def delete_profile_item(
+    profile_id: UUID,
+    index: int,
+) -> TaskProfile | None:
+    """Remove one item by position.
+
+    Raises:
+        IndexError: If the position does not exist.
+    """
+    async with get_session() as session:
+        result = await session.execute(
+            select(TaskProfile).where(TaskProfile.id == str(profile_id))
+        )
+        profile = result.scalar_one_or_none()
+        if profile is None:
+            return None
+
+        items = profile_items(profile)
+        if index < 0 or index >= len(items):
+            raise IndexError("Profile item not found")
+
+        items.pop(index)
+        _store_items(profile, items)
+        await session.flush()
+        return profile
+
+
+async def reset_from_profile(profile_id: UUID) -> list[Task] | None:
+    """Replace the task list with a profile snapshot.
+
+    All items are recreated as ``pending`` in profile order, with cleared
+    analysis fields. Returns None if the profile is missing.
+    """
+    async with get_session() as session:
+        result = await session.execute(
+            select(TaskProfile).where(TaskProfile.id == str(profile_id))
+        )
+        profile = result.scalar_one_or_none()
+        if profile is None:
+            return None
+
+        items = profile_items(profile)
         await session.execute(delete(Task))
 
-        for index, item in enumerate(snapshot):
-            title = str(item.get("title", "")).strip()
-            if not title:
-                continue
+        for index, item in enumerate(items):
             session.add(
                 Task(
-                    title=title,
-                    description=str(item.get("description", "")),
+                    title=item["title"],
+                    description=item["description"],
                     status=TaskStatus.PENDING.value,
-                    order=int(item.get("order", index)),
+                    order=index,
                 )
             )
 
