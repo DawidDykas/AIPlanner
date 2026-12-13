@@ -229,7 +229,7 @@ export function App() {
 
       {/* Main content */}
       <main className="mx-auto max-w-[1400px] px-4 py-8 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           {/* Left column: Task list */}
           <div className="lg:col-span-4">
             <ProfilesBar
