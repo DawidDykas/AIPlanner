@@ -82,6 +82,10 @@ export function useAudio(options: UseAudioOptions): UseAudioReturn {
   const chunkRecorderRef = useRef<ChunkRecorder | null>(null);
   const startTimeRef = useRef(0);
   const mountedRef = useRef(true);
+  // Number of chunk sends still in flight (FileReader -> WebSocket).
+  const pendingSendsRef = useRef(0);
+  // Set while stopping; runs once every in-flight send has been delivered.
+  const stopCallbackRef = useRef<(() => void) | null>(null);
 
   // Keep callbacks stable without forcing consumers to memoize them.
   const onChunkRef = useRef(onChunk);
@@ -110,19 +114,35 @@ export function useAudio(options: UseAudioOptions): UseAudioReturn {
     animationFrameRef.current = requestAnimationFrame(monitorAudioLevel);
   }, []);
 
-  const sendChunk = useCallback((blob: Blob, timestamp: number) => {
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      if (!mountedRef.current) return;
-      const result = reader.result;
-      if (typeof result !== "string") return;
-      const base64 = result.split(",")[1] ?? "";
-      if (base64) {
-        onChunkRef.current(base64, timestamp);
-      }
-    };
-    reader.readAsDataURL(blob);
+  const maybeFinishStop = useCallback(() => {
+    if (pendingSendsRef.current > 0 || !stopCallbackRef.current) return;
+    const callback = stopCallbackRef.current;
+    stopCallbackRef.current = null;
+    callback();
   }, []);
+
+  const sendChunk = useCallback(
+    (blob: Blob, timestamp: number) => {
+      pendingSendsRef.current += 1;
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        try {
+          if (!mountedRef.current) return;
+          const result = reader.result;
+          if (typeof result !== "string") return;
+          const base64 = result.split(",")[1] ?? "";
+          if (base64) {
+            onChunkRef.current(base64, timestamp);
+          }
+        } finally {
+          pendingSendsRef.current = Math.max(0, pendingSendsRef.current - 1);
+          maybeFinishStop();
+        }
+      };
+      reader.readAsDataURL(blob);
+    },
+    [maybeFinishStop]
+  );
 
   const cleanup = useCallback(() => {
     if (animationFrameRef.current !== null) {
@@ -226,19 +246,20 @@ export function useAudio(options: UseAudioOptions): UseAudioReturn {
     (onStopped?: () => void) => {
       const chunkRecorder = chunkRecorderRef.current;
       chunkRecorderRef.current = null;
+      // Hold the session open until the final chunk's FileReader has actually
+      // delivered the audio_chunk over the WebSocket.
+      stopCallbackRef.current = onStopped ?? null;
       if (chunkRecorder) {
-        // The callback fires after the final segment's blob is handed to
-        // onChunk, so the session is not closed before its last chunk goes out.
-        chunkRecorder.stop(onStopped);
+        chunkRecorder.stop(maybeFinishStop);
       } else {
-        onStopped?.();
+        maybeFinishStop();
       }
       cleanup();
       setState("idle");
       setAudioLevel(0);
       setDuration(0);
     },
-    [cleanup]
+    [cleanup, maybeFinishStop]
   );
 
   const togglePause = useCallback(() => {
