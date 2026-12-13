@@ -6,7 +6,7 @@
  */
 
 import { useEffect, useRef, useState } from "react";
-import { MessageSquare, ArrowDown } from "lucide-react";
+import { MessageSquare, ArrowDown, FileDown } from "lucide-react";
 import { useLanguage } from "@/lib/language";
 import { progressKey } from "@/lib/i18n";
 import type { WSTranscript, WSAnalysisProgress } from "@/types";
@@ -16,9 +16,21 @@ interface TranscriptViewProps {
   transcript: WSTranscript | null;
   /** Latest analysis progress */
   progress: WSAnalysisProgress | null;
+  /** Generate the session summary and download it as a PDF. */
+  onGeneratePdf: () => void;
+  /** True while the report is being generated. */
+  pdfLoading: boolean;
+  /** False when there is neither audio nor tasks to summarise. */
+  canGeneratePdf: boolean;
 }
 
-export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
+export function TranscriptView({
+  transcript,
+  progress,
+  onGeneratePdf,
+  pdfLoading,
+  canGeneratePdf,
+}: TranscriptViewProps) {
   const { t } = useLanguage();
   const [text, setText] = useState("");
   const [autoScroll, setAutoScroll] = useState(true);
@@ -56,22 +68,36 @@ export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
   return (
     <section className="flex h-full flex-col">
       {/* Header */}
-      <div className="mb-3 flex items-center justify-between border-b border-line pb-2">
-        <p className="label-micro">{t("transcript.title")}</p>
+      <div className="mb-3 flex items-center justify-between gap-2 border-b border-line pb-2">
+        <p className="label-micro shrink-0">{t("transcript.title")}</p>
 
-        {progress && progress.stage !== "complete" && (
-          <div className="flex items-center gap-2">
-            <div className="h-px w-16 bg-ink-800">
-              <div
-                className="h-px bg-primary-500 transition-all duration-300"
-                style={{ width: `${progress.progress * 100}%` }}
-              />
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onGeneratePdf}
+            disabled={pdfLoading || !canGeneratePdf}
+            aria-label={t("summary.pdfHint")}
+            title={canGeneratePdf ? t("summary.pdfHint") : t("summary.empty")}
+            className="flex items-center gap-1 rounded border border-primary-500/50 bg-primary-500/10 px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider text-primary-200 transition-colors hover:bg-primary-500/20 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <FileDown size={10} />
+            {pdfLoading ? t("summary.generating") : t("summary.pdf")}
+          </button>
+
+          {progress && progress.stage !== "complete" && (
+            <div className="flex items-center gap-2">
+              <div className="h-px w-16 bg-ink-800">
+                <div
+                  className="h-px bg-primary-500 transition-all duration-300"
+                  style={{ width: `${progress.progress * 100}%` }}
+                />
+              </div>
+              <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
+                {progressLabel}
+              </span>
             </div>
-            <span className="font-mono text-[10px] uppercase tracking-wider text-faint">
-              {progressLabel}
-            </span>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {/* Continuous text */}

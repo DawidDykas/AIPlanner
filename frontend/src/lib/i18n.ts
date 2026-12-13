@@ -89,6 +89,8 @@ const pl = {
   "dashboard.taskFallback": "Zadanie {id}...",
 
   "summary.title": "Podsumowanie",
+  "summary.pdf": "PDF",
+  "summary.pdfHint": "Wygeneruj podsumowanie i pobierz PDF",
   "summary.generate": "Wygeneruj podsumowanie",
   "summary.generating": "Generowanie...",
   "summary.empty": "Nagraj sesję albo dodaj zadania, aby wygenerować podsumowanie.",
@@ -205,6 +207,8 @@ const en: Record<TranslationKey, string> = {
   "dashboard.taskFallback": "Task {id}...",
 
   "summary.title": "Summary",
+  "summary.pdf": "PDF",
+  "summary.pdfHint": "Generate the summary and download a PDF",
   "summary.generate": "Generate summary",
   "summary.generating": "Generating...",
   "summary.empty": "Record a session or add tasks to generate a summary.",

@@ -9,17 +9,11 @@ import { useState } from "react";
 import { clsx } from "clsx";
 import { FileDown, Maximize2, Minimize2, Sparkles } from "lucide-react";
 import { useLanguage } from "@/lib/language";
-import { base64ToBytes, downloadBlob } from "@/lib/reports";
-import { generateSummary } from "@/services/api";
-import type { ReportResult } from "@/types";
+import type { SummaryReportState } from "@/hooks/useSummaryReport";
 
 interface SummaryPanelProps {
-  /** All transcript chunks collected during this session. */
-  transcripts: string[];
-  /** Profile whose tasks are included in the report. */
-  profileId: string | null;
-  /** Whether the profile has any tasks to summarise even without audio. */
-  hasTasks: boolean;
+  /** Shared report state owned by App (also used by the transcript header). */
+  summary: SummaryReportState;
 }
 
 type PanelSize = "compact" | "normal" | "tall";
@@ -36,55 +30,12 @@ const SIZE_LABEL = {
   tall: "summary.sizeTall",
 } as const;
 
-export function SummaryPanel({
-  transcripts,
-  profileId,
-  hasTasks,
-}: SummaryPanelProps) {
+export function SummaryPanel({ summary }: SummaryPanelProps) {
   const { t, language } = useLanguage();
-  const [result, setResult] = useState<ReportResult | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { result, loading, error, canGenerate, generate, downloadPdf, downloadTxt } =
+    summary;
   const [size, setSize] = useState<PanelSize>("normal");
   const [expanded, setExpanded] = useState(false);
-
-  const transcript = transcripts.join("\n").trim();
-  const canGenerate = transcript.length > 0 || hasTasks;
-
-  const handleGenerate = async () => {
-    if (!canGenerate) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const report = await generateSummary({
-        language,
-        transcript,
-        profile_id: profileId ?? undefined,
-      });
-      setResult(report);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : t("summary.error"));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleDownloadPdf = () => {
-    if (!result) return;
-    const bytes = base64ToBytes(result.pdf_base64);
-    downloadBlob(
-      `${result.filename_base}.pdf`,
-      new Blob([bytes], { type: "application/pdf" })
-    );
-  };
-
-  const handleDownloadTxt = () => {
-    if (!result) return;
-    downloadBlob(
-      `${result.filename_base}.txt`,
-      new Blob([result.txt], { type: "text/plain;charset=utf-8" })
-    );
-  };
 
   const generatedAt = result
     ? new Date(result.generated_at).toLocaleString(
@@ -155,7 +106,7 @@ export function SummaryPanel({
 
             <button
               type="button"
-              onClick={() => void handleGenerate()}
+              onClick={() => void generate()}
               disabled={loading || !canGenerate}
               title={canGenerate ? undefined : t("summary.empty")}
               className="flex items-center gap-1.5 rounded-md border border-primary-500/50 bg-primary-500/10 px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-primary-200 transition-colors hover:bg-primary-500/20 disabled:cursor-not-allowed disabled:opacity-40"
@@ -258,7 +209,7 @@ export function SummaryPanel({
               <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
                 <button
                   type="button"
-                  onClick={handleDownloadPdf}
+                  onClick={() => downloadPdf()}
                   className="flex items-center gap-1.5 rounded-md border border-primary-500/50 bg-primary-500/10 px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-primary-200 transition-colors hover:bg-primary-500/20"
                 >
                   <FileDown size={11} />
@@ -266,7 +217,7 @@ export function SummaryPanel({
                 </button>
                 <button
                   type="button"
-                  onClick={handleDownloadTxt}
+                  onClick={() => downloadTxt()}
                   className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 font-mono text-[9px] uppercase tracking-wider text-muted transition-colors hover:text-paper"
                 >
                   <FileDown size={11} />

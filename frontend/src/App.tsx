@@ -9,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Moon, Sun } from "lucide-react";
 import { clsx } from "clsx";
 import { useWebSocket } from "@/hooks/useWebSocket";
+import { useSummaryReport } from "@/hooks/useSummaryReport";
 import { createId } from "@/lib/id";
 import { buildStartListening } from "@/lib/wsMessages";
 import { useLanguage } from "@/lib/language";
@@ -118,6 +119,20 @@ export function App() {
   }, [send]);
 
   const isConnected = wsState === "connected";
+
+  // One shared report state: the transcript header downloads it, the panel
+  // previews it.
+  const summary = useSummaryReport({
+    transcripts,
+    profileId: activeProfileId,
+    hasTasks: taskStats.total > 0,
+    language,
+  });
+
+  const handleGeneratePdf = async () => {
+    const report = summary.result ?? (await summary.generate());
+    if (report) summary.downloadPdf(report);
+  };
   const isListening = wsStatus?.listening ?? false;
   const listeningRef = useRef(isListening);
   listeningRef.current = isListening;
@@ -245,12 +260,11 @@ export function App() {
             <TranscriptView
               transcript={lastTranscript}
               progress={lastProgress}
+              onGeneratePdf={handleGeneratePdf}
+              pdfLoading={summary.loading}
+              canGeneratePdf={summary.canGenerate}
             />
-            <SummaryPanel
-              transcripts={transcripts}
-              profileId={activeProfileId}
-              hasTasks={taskStats.total > 0}
-            />
+            <SummaryPanel summary={summary} />
           </div>
 
           {/* Right column: Dashboard + Config */}
