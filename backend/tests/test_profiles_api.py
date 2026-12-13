@@ -1,4 +1,4 @@
-"""Task profile API tests (snapshot + reset)."""
+"""Task profile API tests: membership, reset and deletion."""
 
 from __future__ import annotations
 
@@ -7,98 +7,151 @@ from fastapi.testclient import TestClient
 from main import app
 
 
-def _create_task(client: TestClient, title: str) -> dict:
-    response = client.post("/api/tasks", json={"title": title})
-    assert response.status_code == 201
-    return response.json()
+def _profiles(client: TestClient) -> list[dict]:
+    return client.get("/api/profiles").json()["profiles"]
 
 
-def test_profile_snapshot_and_reset() -> None:
+def test_default_profile_is_created_automatically() -> None:
     with TestClient(app) as client:
-        for title in ("A", "B", "C"):
-            _create_task(client, title)
+        profiles = _profiles(client)
+        assert len(profiles) == 1
+        assert profiles[0]["name"] == "Default"
+        assert profiles[0]["is_default"] is True
+        assert profiles[0]["task_count"] == 0
 
-        created = client.post("/api/profiles", json={"name": "Demo"})
+        default_id = profiles[0]["id"]
+        assert client.delete(f"/api/profiles/{default_id}").status_code == 400
+
+
+def test_tasks_belong_to_profiles_and_are_filtered() -> None:
+    with TestClient(app) as client:
+        default_id = _profiles(client)[0]["id"]
+
+        created = client.post("/api/profiles", json={"name": "Klient A"})
         assert created.status_code == 201
         profile = created.json()
-        assert profile["name"] == "Demo"
-        assert profile["task_count"] == 3
+        assert profile["is_default"] is False
+        assert profile["task_count"] == 0
 
-        listed = client.get("/api/profiles").json()["profiles"]
-        assert [item["id"] for item in listed] == [profile["id"]]
+        added = client.post(
+            f"/api/profiles/{profile['id']}/tasks",
+            json={"title": "A1", "description": "first"},
+        )
+        assert added.status_code == 201
+        task_id = added.json()["id"]
 
-        tasks = client.get("/api/tasks").json()["tasks"]
-        client.patch(f"/api/tasks/{tasks[0]['id']}", json={"status": "completed"})
-        client.delete(f"/api/tasks/{tasks[1]['id']}")
+        client.post(
+            f"/api/profiles/{profile['id']}/tasks", json={"title": "A2"}
+        )
+        client.post("/api/tasks", json={"title": "Default task"})
+
+        scoped = client.get(
+            "/api/tasks", params={"profile_id": profile["id"]}
+        ).json()
+        assert [task["title"] for task in scoped["tasks"]] == ["A1", "A2"]
+
+        default_tasks = client.get(
+            "/api/tasks", params={"profile_id": default_id}
+        ).json()
+        assert [task["title"] for task in default_tasks["tasks"]] == ["Default task"]
+
+        assert client.delete(
+            f"/api/profiles/{profile['id']}/tasks/{task_id}"
+        ).status_code == 204
+        remaining = client.get(f"/api/profiles/{profile['id']}/tasks").json()
+        assert [task["title"] for task in remaining["tasks"]] == ["A2"]
+
+
+def test_reset_returns_tasks_to_pending_without_touching_titles() -> None:
+    with TestClient(app) as client:
+        profile = client.post(
+            "/api/profiles", json={"name": "Reset"}
+        ).json()
+        created = client.post(
+            f"/api/profiles/{profile['id']}/tasks", json={"title": "R1"}
+        ).json()
+
+        client.patch(
+            f"/api/tasks/{created['id']}",
+            json={
+                "status": "completed",
+                "summary": "done",
+                "llm_response": "text",
+                "confidence": 0.9,
+            },
+        )
+        before = client.get(f"/api/tasks/{created['id']}").json()
+        assert before["status"] == "completed"
+        assert before["completed_at"] is not None
 
         reset = client.post(f"/api/profiles/{profile['id']}/reset")
         assert reset.status_code == 200
-        restored = reset.json()["tasks"]
-        assert [task["title"] for task in restored] == ["A", "B", "C"]
-        assert [task["order"] for task in restored] == [0, 1, 2]
-        assert all(task["status"] == "pending" for task in restored)
-        assert all(task["summary"] == "" for task in restored)
+        task = reset.json()["tasks"][0]
+        assert task["title"] == "R1"
+        assert task["status"] == "pending"
+        assert task["summary"] == ""
+        assert task["llm_response"] == ""
+        assert task["confidence"] is None
+        assert task["completed_at"] is None
+
+
+def test_deleting_a_profile_deletes_its_tasks_only() -> None:
+    with TestClient(app) as client:
+        profile = client.post(
+            "/api/profiles", json={"name": "Temp"}
+        ).json()
+        client.post(
+            f"/api/profiles/{profile['id']}/tasks", json={"title": "T1"}
+        )
+        client.post("/api/tasks", json={"title": "Keep"})
 
         assert client.delete(f"/api/profiles/{profile['id']}").status_code == 204
-        assert client.get("/api/profiles").json()["profiles"] == []
+        all_tasks = client.get("/api/tasks").json()["tasks"]
+        assert [task["title"] for task in all_tasks] == ["Keep"]
+        assert [item["name"] for item in _profiles(client)] == ["Default"]
 
 
-def test_cannot_save_an_empty_task_list() -> None:
+def test_unknown_profile_returns_404() -> None:
+    missing = "00000000-0000-0000-0000-000000000000"
     with TestClient(app) as client:
-        response = client.post("/api/profiles", json={"name": "Empty"})
-    assert response.status_code == 400
+        assert client.get(f"/api/profiles/{missing}/tasks").status_code == 404
+        assert client.post(f"/api/profiles/{missing}/reset").status_code == 404
 
 
-def test_reset_unknown_profile_returns_404() -> None:
+def test_websocket_start_listening_scopes_to_the_profile() -> None:
     with TestClient(app) as client:
-        response = client.post(
-            "/api/profiles/00000000-0000-0000-0000-000000000000/reset"
+        profile = client.post(
+            "/api/profiles", json={"name": "WS"}
+        ).json()
+        client.post(
+            f"/api/profiles/{profile['id']}/tasks", json={"title": "WS task"}
         )
-    assert response.status_code == 404
 
+        with client.websocket_connect("/ws") as websocket:
+            websocket.receive_json()
+            websocket.send_json({
+                "type": "start_listening",
+                "task_list_id": "11111111-1111-1111-1111-111111111111",
+                "language": "pl",
+                "profile_id": profile["id"],
+            })
+            status = websocket.receive_json()
+            assert status["listening"] is True
+            assert status["profile_id"] == profile["id"]
+            assert status["active_tasks"] == 1
 
-def test_blank_profile_can_be_edited_and_applied() -> None:
-    with TestClient(app) as client:
-        created = client.post(
-            "/api/profiles", json={"name": "Blank", "items": []}
-        )
-        assert created.status_code == 201
-        profile_id = created.json()["id"]
-        assert created.json()["task_count"] == 0
+            websocket.send_json({
+                "type": "start_listening",
+                "task_list_id": "11111111-1111-1111-1111-111111111111",
+                "profile_id": "not-a-uuid",
+            })
+            error = websocket.receive_json()
+            assert error["code"] == "INVALID_PROFILE_ID"
 
-        detail = client.get(f"/api/profiles/{profile_id}").json()
-        assert detail["items"] == []
-
-        added = client.post(
-            f"/api/profiles/{profile_id}/items",
-            json={"title": "A", "description": "first"},
-        )
-        assert added.status_code == 201
-        assert [item["title"] for item in added.json()["items"]] == ["A"]
-
-        added = client.post(
-            f"/api/profiles/{profile_id}/items", json={"title": "B"}
-        )
-        assert [item["title"] for item in added.json()["items"]] == ["A", "B"]
-
-        edited = client.patch(
-            f"/api/profiles/{profile_id}/items/0",
-            json={"title": "A2", "description": "edited"},
-        )
-        assert edited.status_code == 200
-        assert edited.json()["items"][0] == {
-            "title": "A2",
-            "description": "edited",
-        }
-
-        renamed = client.patch(
-            f"/api/profiles/{profile_id}", json={"name": "Blank 2"}
-        )
-        assert renamed.json()["name"] == "Blank 2"
-
-        removed = client.delete(f"/api/profiles/{profile_id}/items/1")
-        assert [item["title"] for item in removed.json()["items"]] == ["A2"]
-
-        reset = client.post(f"/api/profiles/{profile_id}/reset")
-        assert [task["title"] for task in reset.json()["tasks"]] == ["A2"]
-        assert reset.json()["tasks"][0]["description"] == "edited"
+            websocket.send_json({
+                "type": "start_listening",
+                "task_list_id": "11111111-1111-1111-1111-111111111111",
+                "profile_id": "00000000-0000-0000-0000-000000000000",
+            })
+            error = websocket.receive_json()
+            assert error["code"] == "PROFILE_NOT_FOUND"

@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Query, status
 
 from database import crud
 from schemas.task import (
@@ -34,13 +34,13 @@ router = APIRouter(prefix="/api/tasks", tags=["tasks"])
     summary="List all tasks",
     description="Retrieve all tasks ordered by their sort position.",
 )
-async def list_tasks() -> TaskListResponse:
-    """Get all tasks.
+async def list_tasks(profile_id: UUID | None = Query(default=None)) -> TaskListResponse:
+    """Get tasks, optionally scoped to one profile.
 
     Returns:
         TaskListResponse with tasks array and total count
     """
-    tasks = await crud.get_all_tasks()
+    tasks = await crud.get_all_tasks(profile_id)
     return TaskListResponse(
         tasks=[TaskResponse.model_validate(t) for t in tasks],
         total=len(tasks),
@@ -69,7 +69,7 @@ async def create_task(data: TaskCreate) -> TaskCreateResponse:
         422: Validation error (empty title, etc.)
     """
     try:
-        task = await crud.create_task(data)
+        task = await crud.create_task(data, data.profile_id)
         return TaskCreateResponse(
             id=UUID(task.id),
             title=task.title,

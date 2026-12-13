@@ -58,6 +58,7 @@ class TaskAnalyzer:
         *,
         mime_type: str = "audio/webm",
         language: str = "pl",
+        profile_id: UUID | None = None,
         on_transcript: TranscriptCallback | None = None,
         on_analysis_start: ProgressCallback | None = None,
     ) -> dict[str, Any]:
@@ -70,6 +71,7 @@ class TaskAnalyzer:
             task_list_id: UUID of the task list to analyze against
             mime_type: Audio MIME type (default: audio/webm)
             language: Processing language (pl/en) for Whisper and LLM output
+            profile_id: Profile whose active tasks are analyzed
             on_transcript: Optional callback fired as soon as transcription is
                 ready, so the client can display it before LLM analysis.
             on_analysis_start: Optional callback fired right before the LLM call.
@@ -90,6 +92,7 @@ class TaskAnalyzer:
                 "task_list_id": str(task_list_id),
                 "mime_type": mime_type,
                 "language": language,
+                "profile_id": str(profile_id) if profile_id else None,
             },
         )
 
@@ -124,7 +127,7 @@ class TaskAnalyzer:
             }
 
         # Step 2: Fetch active tasks from database
-        active_tasks = await crud.get_active_tasks()
+        active_tasks = await crud.get_active_tasks(profile_id)
         if not active_tasks:
             logger.info("No active tasks to analyze")
             return {

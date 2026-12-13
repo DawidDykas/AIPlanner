@@ -1,37 +1,47 @@
-"""Database CRUD operations for tasks."""
+"""Database CRUD operations for tasks and profiles."""
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 from uuid import UUID
 
 from sqlalchemy import delete, func, select
 
 from database.connection import get_session
-from database.models import Task, TaskProfile
+from database.models import ProfileTask, Task, TaskProfile
 from schemas.task import TaskCreate, TaskStatus, TaskUpdate
 
+# ---------------------------------------------------------------------------
+# Tasks
+# ---------------------------------------------------------------------------
 
-async def create_task(data: TaskCreate) -> Task:
-    """Create a new task in the database.
 
-    Args:
-        data: TaskCreate with title, description, order
-
-    Returns:
-        Task: The newly created Task ORM instance
+async def create_task(data: TaskCreate, profile_id: UUID | None = None) -> Task:
+    """Create a task inside a profile (default profile when omitted).
 
     Raises:
-        ValueError: If title is empty
+        ValueError: If the title is empty or the profile does not exist.
     """
     if not data.title.strip():
         raise ValueError("Task title cannot be empty")
 
+    target_profile_id = str(profile_id) if profile_id is not None else None
+    if target_profile_id is None:
+        default = await get_default_profile()
+        if default is None:
+            default = await ensure_default_profile()
+        target_profile_id = default.id
+    elif await get_profile(UUID(target_profile_id)) is None:
+        raise ValueError("Profile not found")
+
     async with get_session() as session:
         order = data.order
         if order is None:
-            result = await session.execute(select(func.max(Task.order)))
+            result = await session.execute(
+                select(func.max(Task.order))
+                .join(ProfileTask, ProfileTask.task_id == Task.id)
+                .where(ProfileTask.profile_id == target_profile_id)
+            )
             max_order = result.scalar()
             order = (max_order + 1) if max_order is not None else 0
 
@@ -43,19 +53,14 @@ async def create_task(data: TaskCreate) -> Task:
         )
         session.add(task)
         await session.flush()
+        session.add(ProfileTask(profile_id=target_profile_id, task_id=task.id))
+        await session.flush()
         await session.refresh(task)
         return task
 
 
 async def get_task(task_id: UUID) -> Task | None:
-    """Retrieve a single task by ID.
-
-    Args:
-        task_id: UUID of the task
-
-    Returns:
-        Task | None: The task if found, None otherwise
-    """
+    """Retrieve a single task by ID."""
     async with get_session() as session:
         result = await session.execute(
             select(Task).where(Task.id == str(task_id))
@@ -63,15 +68,16 @@ async def get_task(task_id: UUID) -> Task | None:
         return result.scalar_one_or_none()
 
 
-async def get_all_tasks() -> list[Task]:
-    """Retrieve all tasks ordered by their sort order.
-
-    Returns:
-        list[Task]: All tasks sorted by order, then created_at
-    """
+async def get_all_tasks(profile_id: UUID | None = None) -> list[Task]:
+    """Retrieve tasks ordered by sort order, optionally scoped to a profile."""
     async with get_session() as session:
+        statement = select(Task)
+        if profile_id is not None:
+            statement = statement.join(
+                ProfileTask, ProfileTask.task_id == Task.id
+            ).where(ProfileTask.profile_id == str(profile_id))
         result = await session.execute(
-            select(Task).order_by(Task.order.asc(), Task.created_at.asc())
+            statement.order_by(Task.order.asc(), Task.created_at.asc())
         )
         return list(result.scalars().all())
 
@@ -79,15 +85,8 @@ async def get_all_tasks() -> list[Task]:
 async def update_task(task_id: UUID, data: TaskUpdate) -> Task | None:
     """Update an existing task with partial data.
 
-    Args:
-        task_id: UUID of the task to update
-        data: TaskUpdate with fields to change (None fields are skipped)
-
-    Returns:
-        Task | None: Updated task if found, None otherwise
-
-    Notes:
-        When status changes to 'completed', completed_at is automatically set.
+    When status changes to completed, completed_at is set; otherwise it is
+    cleared.
     """
     async with get_session() as session:
         task = await session.get(Task, str(task_id))
@@ -96,7 +95,6 @@ async def update_task(task_id: UUID, data: TaskUpdate) -> Task | None:
 
         update_data = data.model_dump(exclude_unset=True)
 
-        # Keep completed_at consistent with the status.
         new_status = update_data.get("status")
         if new_status == TaskStatus.COMPLETED.value:
             task.completed_at = datetime.now(UTC)
@@ -120,20 +118,7 @@ async def update_task_by_llm(
     llm_response: str,
     confidence: float,
 ) -> Task | None:
-    """Update task fields from LangChain analysis result.
-
-    This is the primary method used by the LLM pipeline to mark tasks complete.
-
-    Args:
-        task_id: UUID of the task to update
-        status: New status string
-        summary: LLM-generated short summary
-        llm_response: Full LLM response text
-        confidence: Confidence score (0.0-1.0)
-
-    Returns:
-        Task | None: Updated task if found, None otherwise
-    """
+    """Update task fields from a LangChain analysis result."""
     async with get_session() as session:
         task = await session.get(Task, str(task_id))
         if task is None:
@@ -154,31 +139,20 @@ async def update_task_by_llm(
 
 
 async def delete_task(task_id: UUID) -> bool:
-    """Delete a task by ID.
-
-    Args:
-        task_id: UUID of the task to delete
-
-    Returns:
-        bool: True if deleted, False if not found
-    """
+    """Delete a task and its profile membership."""
     async with get_session() as session:
         task = await session.get(Task, str(task_id))
         if task is None:
             return False
+        await session.execute(
+            delete(ProfileTask).where(ProfileTask.task_id == str(task_id))
+        )
         await session.delete(task)
         return True
 
 
 async def reorder_tasks(task_ids: list[UUID]) -> list[Task]:
-    """Reorder tasks by assigning sequential order values.
-
-    Args:
-        task_ids: Ordered list of task UUIDs (first = order 0)
-
-    Returns:
-        list[Task]: All tasks in new order
-    """
+    """Reorder tasks by assigning sequential order values."""
     async with get_session() as session:
         for idx, task_id in enumerate(task_ids):
             task = await session.get(Task, str(task_id))
@@ -192,97 +166,65 @@ async def reorder_tasks(task_ids: list[UUID]) -> list[Task]:
         return list(result.scalars().all())
 
 
-async def get_active_tasks() -> list[Task]:
-    """Get all tasks that are not yet completed or failed.
-
-    Returns:
-        list[Task]: Tasks with status 'pending' or 'in_progress'
-    """
+async def get_active_tasks(profile_id: UUID | None = None) -> list[Task]:
+    """Tasks with status pending/in_progress, optionally scoped to a profile."""
     async with get_session() as session:
-        result = await session.execute(
-            select(Task)
-            .where(Task.status.in_([TaskStatus.PENDING.value, TaskStatus.IN_PROGRESS.value]))
-            .order_by(Task.order.asc())
+        statement = select(Task).where(
+            Task.status.in_([TaskStatus.PENDING.value, TaskStatus.IN_PROGRESS.value])
         )
+        if profile_id is not None:
+            statement = statement.join(
+                ProfileTask, ProfileTask.task_id == Task.id
+            ).where(ProfileTask.profile_id == str(profile_id))
+        result = await session.execute(statement.order_by(Task.order.asc()))
         return list(result.scalars().all())
 
 
 # ---------------------------------------------------------------------------
-# Task profiles (snapshots used to reset the workspace)
+# Profiles
 # ---------------------------------------------------------------------------
 
 
-
-def profile_items(profile: TaskProfile) -> list[dict[str, str]]:
-    """Decode and sanitise the stored item list."""
-    try:
-        raw_items = json.loads(profile.tasks_json or "[]")
-    except json.JSONDecodeError:
-        return []
-
-    items: list[dict[str, str]] = []
-    for raw in raw_items:
-        if not isinstance(raw, dict):
-            continue
-        title = str(raw.get("title", "")).strip()
-        if not title:
-            continue
-        items.append({
-            "title": title,
-            "description": str(raw.get("description", "")),
-        })
-    return items
-
-
-def _store_items(profile: TaskProfile, items: list[dict[str, str]]) -> None:
-    profile.tasks_json = json.dumps(items, ensure_ascii=False)
-
-
-async def create_profile(
-    name: str,
-    items: list[dict[str, str]] | None = None,
-) -> TaskProfile:
-    """Create a profile.
-
-    ``items=None`` snapshots the current task list (and rejects an empty one);
-    an explicit list creates an editable profile, including an empty one.
-    """
-    cleaned = name.strip()
-    if not cleaned:
-        raise ValueError("Profile name cannot be empty")
-
-    if items is None:
-        tasks = await get_all_tasks()
-        if not tasks:
-            raise ValueError("Cannot save an empty task list")
-        payload = [
-            {"title": task.title, "description": task.description}
-            for task in tasks
-        ]
-    else:
-        payload = [
-            {
-                "title": str(item.get("title", "")).strip(),
-                "description": str(item.get("description", "")),
-            }
-            for item in items
-            if str(item.get("title", "")).strip()
-        ]
-
+async def get_default_profile() -> TaskProfile | None:
+    """Return the auto-created Default profile."""
     async with get_session() as session:
-        profile = TaskProfile(name=cleaned)
-        _store_items(profile, payload)
-        session.add(profile)
+        result = await session.execute(
+            select(TaskProfile).where(TaskProfile.is_default.is_(True))
+        )
+        return result.scalar_one_or_none()
+
+
+async def ensure_default_profile() -> TaskProfile:
+    """Create Default if needed and attach orphan tasks to it."""
+    async with get_session() as session:
+        result = await session.execute(
+            select(TaskProfile).where(TaskProfile.is_default.is_(True))
+        )
+        profile = result.scalar_one_or_none()
+        if profile is None:
+            profile = TaskProfile(name="Default", is_default=True)
+            session.add(profile)
+            await session.flush()
+            await session.refresh(profile)
+
+        assigned = select(ProfileTask.task_id)
+        orphan_result = await session.execute(
+            select(Task.id).where(Task.id.not_in(assigned))
+        )
+        for task_id in orphan_result.scalars().all():
+            session.add(ProfileTask(profile_id=profile.id, task_id=task_id))
+
         await session.flush()
-        await session.refresh(profile)
         return profile
 
 
 async def get_profiles() -> list[TaskProfile]:
-    """Return saved profiles, newest first."""
+    """Return profiles, Default first, then newest."""
     async with get_session() as session:
         result = await session.execute(
-            select(TaskProfile).order_by(TaskProfile.created_at.desc())
+            select(TaskProfile).order_by(
+                TaskProfile.is_default.desc(), TaskProfile.created_at.asc()
+            )
         )
         return list(result.scalars().all())
 
@@ -296,143 +238,113 @@ async def get_profile(profile_id: UUID) -> TaskProfile | None:
         return result.scalar_one_or_none()
 
 
-async def rename_profile(profile_id: UUID, name: str) -> TaskProfile | None:
-    """Rename a profile. Returns None when it does not exist."""
+async def count_profile_tasks(profile_id: UUID) -> int:
+    """Number of tasks belonging to a profile."""
+    async with get_session() as session:
+        result = await session.execute(
+            select(func.count())
+            .select_from(ProfileTask)
+            .where(ProfileTask.profile_id == str(profile_id))
+        )
+        return int(result.scalar() or 0)
+
+
+async def create_profile(name: str) -> TaskProfile:
+    """Create an empty profile.
+
+    Raises:
+        ValueError: If the name is blank.
+    """
     cleaned = name.strip()
     if not cleaned:
         raise ValueError("Profile name cannot be empty")
 
     async with get_session() as session:
-        result = await session.execute(
-            select(TaskProfile).where(TaskProfile.id == str(profile_id))
-        )
-        profile = result.scalar_one_or_none()
-        if profile is None:
-            return None
-        profile.name = cleaned
+        profile = TaskProfile(name=cleaned, is_default=False)
+        session.add(profile)
         await session.flush()
+        await session.refresh(profile)
         return profile
 
 
 async def delete_profile(profile_id: UUID) -> bool:
-    """Delete a profile. Returns True if it existed."""
-    async with get_session() as session:
-        result = await session.execute(
-            delete(TaskProfile).where(TaskProfile.id == str(profile_id))
-        )
-        return bool(result.rowcount)
-
-
-async def add_profile_item(
-    profile_id: UUID,
-    title: str,
-    description: str,
-) -> TaskProfile | None:
-    """Append an item to a profile."""
-    async with get_session() as session:
-        result = await session.execute(
-            select(TaskProfile).where(TaskProfile.id == str(profile_id))
-        )
-        profile = result.scalar_one_or_none()
-        if profile is None:
-            return None
-
-        items = profile_items(profile)
-        items.append({"title": title.strip(), "description": description})
-        _store_items(profile, items)
-        await session.flush()
-        return profile
-
-
-async def update_profile_item(
-    profile_id: UUID,
-    index: int,
-    title: str | None,
-    description: str | None,
-) -> TaskProfile | None:
-    """Update one item by position.
+    """Delete a non-default profile together with its tasks.
 
     Raises:
-        IndexError: If the position does not exist.
+        ValueError: If the profile is the Default one.
     """
     async with get_session() as session:
-        result = await session.execute(
-            select(TaskProfile).where(TaskProfile.id == str(profile_id))
-        )
-        profile = result.scalar_one_or_none()
+        profile = await session.get(TaskProfile, str(profile_id))
         if profile is None:
-            return None
+            return False
+        if profile.is_default:
+            raise ValueError("The default profile cannot be deleted")
 
-        items = profile_items(profile)
-        if index < 0 or index >= len(items):
-            raise IndexError("Profile item not found")
-
-        if title is not None:
-            items[index]["title"] = title.strip()
-        if description is not None:
-            items[index]["description"] = description
-
-        _store_items(profile, items)
-        await session.flush()
-        return profile
-
-
-async def delete_profile_item(
-    profile_id: UUID,
-    index: int,
-) -> TaskProfile | None:
-    """Remove one item by position.
-
-    Raises:
-        IndexError: If the position does not exist.
-    """
-    async with get_session() as session:
-        result = await session.execute(
-            select(TaskProfile).where(TaskProfile.id == str(profile_id))
-        )
-        profile = result.scalar_one_or_none()
-        if profile is None:
-            return None
-
-        items = profile_items(profile)
-        if index < 0 or index >= len(items):
-            raise IndexError("Profile item not found")
-
-        items.pop(index)
-        _store_items(profile, items)
-        await session.flush()
-        return profile
-
-
-async def reset_from_profile(profile_id: UUID) -> list[Task] | None:
-    """Replace the task list with a profile snapshot.
-
-    All items are recreated as ``pending`` in profile order, with cleared
-    analysis fields. Returns None if the profile is missing.
-    """
-    async with get_session() as session:
-        result = await session.execute(
-            select(TaskProfile).where(TaskProfile.id == str(profile_id))
-        )
-        profile = result.scalar_one_or_none()
-        if profile is None:
-            return None
-
-        items = profile_items(profile)
-        await session.execute(delete(Task))
-
-        for index, item in enumerate(items):
-            session.add(
-                Task(
-                    title=item["title"],
-                    description=item["description"],
-                    status=TaskStatus.PENDING.value,
-                    order=index,
-                )
+        task_ids = await session.execute(
+            select(ProfileTask.task_id).where(
+                ProfileTask.profile_id == str(profile_id)
             )
+        )
+        ids = list(task_ids.scalars().all())
+        if ids:
+            await session.execute(delete(Task).where(Task.id.in_(ids)))
+        await session.execute(
+            delete(ProfileTask).where(ProfileTask.profile_id == str(profile_id))
+        )
+        await session.delete(profile)
+        return True
+
+
+async def delete_profile_task(profile_id: UUID, task_id: UUID) -> bool:
+    """Delete a task only when it belongs to the given profile."""
+    async with get_session() as session:
+        membership = await session.execute(
+            select(ProfileTask).where(
+                ProfileTask.profile_id == str(profile_id),
+                ProfileTask.task_id == str(task_id),
+            )
+        )
+        if membership.scalar_one_or_none() is None:
+            return False
+
+        task = await session.get(Task, str(task_id))
+        if task is not None:
+            await session.delete(task)
+        await session.execute(
+            delete(ProfileTask).where(
+                ProfileTask.profile_id == str(profile_id),
+                ProfileTask.task_id == str(task_id),
+            )
+        )
+        return True
+
+
+async def reset_profile(profile_id: UUID) -> list[Task] | None:
+    """Reset every task in a profile to its initial state.
+
+    Clears status, summary, LLM response, confidence and completed_at.
+    Returns None when the profile does not exist.
+    """
+    async with get_session() as session:
+        profile = await session.get(TaskProfile, str(profile_id))
+        if profile is None:
+            return None
+
+        result = await session.execute(
+            select(Task)
+            .join(ProfileTask, ProfileTask.task_id == Task.id)
+            .where(ProfileTask.profile_id == str(profile_id))
+            .order_by(Task.order.asc())
+        )
+        tasks = list(result.scalars().all())
+        now = datetime.now(UTC)
+        for task in tasks:
+            task.status = TaskStatus.PENDING.value
+            task.summary = ""
+            task.llm_response = ""
+            task.confidence = None
+            task.completed_at = None
+            task.updated_at = now
 
         await session.flush()
-        result = await session.execute(
-            select(Task).order_by(Task.order.asc(), Task.created_at.asc())
-        )
-        return list(result.scalars().all())
+        return tasks

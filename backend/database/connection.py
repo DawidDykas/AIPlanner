@@ -29,11 +29,31 @@ async_session_factory = async_sessionmaker(
 
 
 async def init_db() -> None:
-    """Create all tables defined in models."""
-    from database.models import Base
+    """Create tables, drop the legacy snapshot profiles table, ensure Default."""
 
     async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+        await conn.run_sync(_migrate_schema)
+
+    from database import crud
+
+    await crud.ensure_default_profile()
+
+
+def _migrate_schema(conn) -> None:
+    """Apply the small SQLite-compatible migration before create_all."""
+    from sqlalchemy import inspect, text
+
+    from database.models import Base
+
+    inspector = inspect(conn)
+    tables = inspector.get_table_names()
+    if "task_profiles" in tables:
+        columns = {column["name"] for column in inspector.get_columns("task_profiles")}
+        if "tasks_json" in columns or "is_default" not in columns:
+            # Legacy JSON snapshot profiles are replaced by task membership.
+            conn.execute(text("DROP TABLE task_profiles"))
+
+    Base.metadata.create_all(conn)
 
 
 async def close_db() -> None:

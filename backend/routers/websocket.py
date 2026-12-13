@@ -174,14 +174,18 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
     """
     await manager.connect(websocket)
 
-    # Send initial status
-    initial_active = len(await crud.get_active_tasks())
+    # Send initial status for the Default profile
+    default_profile = await crud.get_default_profile()
+    if default_profile is None:
+        default_profile = await crud.ensure_default_profile()
+    initial_active = len(await crud.get_active_tasks(UUID(default_profile.id)))
     await _send_json(websocket, {
         "type": "status",
         "listening": False,
         "task_list_id": None,
         "active_tasks": initial_active,
         "language": "pl",
+        "profile_id": default_profile.id,
     })
 
     try:
@@ -236,20 +240,48 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     })
                     continue
 
+                raw_profile_id = message.get("profile_id")
+                if raw_profile_id is None:
+                    profile = await crud.get_default_profile()
+                    if profile is None:
+                        profile = await crud.ensure_default_profile()
+                    profile_id = profile.id
+                else:
+                    try:
+                        profile_uuid = UUID(str(raw_profile_id))
+                    except ValueError:
+                        await _send_json(websocket, {
+                            "type": "error",
+                            "message": "Invalid profile_id format",
+                            "code": "INVALID_PROFILE_ID",
+                        })
+                        continue
+                    profile = await crud.get_profile(profile_uuid)
+                    if profile is None:
+                        await _send_json(websocket, {
+                            "type": "error",
+                            "message": "Profile not found",
+                            "code": "PROFILE_NOT_FOUND",
+                        })
+                        continue
+                    profile_id = profile.id
+
                 manager.update_session(
                     websocket,
                     task_list_id=task_list_id,
                     listening=True,
                     language=language,
+                    profile_id=profile_id,
                 )
 
-                active_tasks = await crud.get_active_tasks()
+                active_tasks = await crud.get_active_tasks(UUID(profile_id))
                 await _send_json(websocket, {
                     "type": "status",
                     "listening": True,
                     "task_list_id": task_list_id,
                     "active_tasks": len(active_tasks),
                     "language": language,
+                    "profile_id": profile_id,
                 })
 
                 logger.info(
@@ -261,13 +293,20 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
             # --- Stop Listening ---
             if msg_type == "stop_listening":
                 manager.update_session(websocket, listening=False)
-                active_tasks = len(await crud.get_active_tasks())
+                session_profile_id = session.get("profile_id") if session else None
+                if session_profile_id:
+                    active_tasks = len(
+                        await crud.get_active_tasks(UUID(session_profile_id))
+                    )
+                else:
+                    active_tasks = len(await crud.get_active_tasks())
                 await _send_json(websocket, {
                     "type": "status",
                     "listening": False,
                     "task_list_id": session.get("task_list_id") if session else None,
                     "active_tasks": active_tasks,
                     "language": (session.get("language") if session else None) or "pl",
+                    "profile_id": session_profile_id,
                 })
                 logger.info(
                     "Listening stopped",
@@ -313,6 +352,7 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                         task_list_id=task_list_id,
                         timestamp=timestamp,
                         language=session.get("language", "pl"),
+                        profile_id=session.get("profile_id"),
                     )
                 )
                 continue
@@ -338,6 +378,7 @@ async def _process_audio_chunk(
     task_list_id: str,
     timestamp: float,
     language: str = "pl",
+    profile_id: str | None = None,
 ) -> None:
     """Process an audio chunk through the full pipeline.
 
@@ -350,6 +391,7 @@ async def _process_audio_chunk(
         task_list_id: Task list UUID string
         timestamp: Audio timestamp in seconds
         language: Processing language (pl/en) from the session
+        profile_id: Profile whose active tasks are analyzed
     """
     from services.task_analyzer import TaskAnalyzer
     from services.whisper_service import TranscriptionResult
@@ -409,6 +451,7 @@ async def _process_audio_chunk(
                 task_list_id=UUID(task_list_id),
                 mime_type="audio/webm",
                 language=language,
+                profile_id=UUID(profile_id) if profile_id else None,
                 on_transcript=send_transcript,
                 on_analysis_start=send_analyzing,
             )

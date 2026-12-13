@@ -70,6 +70,7 @@ class WSStartListening(BaseModel):
     type: Literal["start_listening"] = "start_listening"
     task_list_id: UUID
     language: Literal["pl", "en"] = "pl"
+    profile_id: UUID | None = None
 
 
 class WSStopListening(BaseModel):

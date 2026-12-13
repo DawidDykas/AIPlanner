@@ -51,6 +51,10 @@ class TaskCreate(BaseModel):
         ge=0,
         description="Sort order in the task list (0-indexed); appended if omitted",
     )
+    profile_id: UUID | None = Field(
+        default=None,
+        description="Profile the task belongs to; defaults to the Default profile",
+    )
 
 
 class TaskUpdate(BaseModel):
