@@ -1,7 +1,8 @@
 /**
  * TranscriptView - terminal-style live transcript.
  *
- * Timestamps sit in a mono gutter; text is plain, not chat bubbles.
+ * Chunks are appended into one continuous block of text; no per-chunk
+ * timestamps or confidence badges, the session reads as a single paragraph.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -19,32 +20,15 @@ interface TranscriptViewProps {
 
 export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
   const { t } = useLanguage();
-  const [entries, setEntries] = useState<
-    Array<{
-      id: number;
-      text: string;
-      timestamp: number;
-      confidence: number;
-      language: string;
-    }>
-  >([]);
+  const [text, setText] = useState("");
   const [autoScroll, setAutoScroll] = useState(true);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const nextId = useRef(0);
 
-  // Add new transcript entries
+  // Append every transcribed chunk to the running text.
   useEffect(() => {
     if (transcript && transcript.text.trim()) {
-      setEntries((prev) => [
-        ...prev,
-        {
-          id: nextId.current++,
-          text: transcript.text,
-          timestamp: transcript.timestamp,
-          confidence: transcript.confidence,
-          language: transcript.language,
-        },
-      ]);
+      const chunk = transcript.text.trim();
+      setText((prev) => (prev ? `${prev} ${chunk}` : chunk));
     }
   }, [transcript]);
 
@@ -53,7 +37,7 @@ export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
     if (autoScroll && scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [entries, autoScroll]);
+  }, [text, autoScroll]);
 
   // Detect manual scroll
   const handleScroll = () => {
@@ -61,12 +45,6 @@ export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
     const { scrollTop, scrollHeight, clientHeight } = scrollRef.current;
     const isAtBottom = scrollHeight - scrollTop - clientHeight < 30;
     setAutoScroll(isAtBottom);
-  };
-
-  const formatTimestamp = (seconds: number): string => {
-    const mins = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${mins}:${secs.toString().padStart(2, "0")}`;
   };
 
   const progressLabel = (() => {
@@ -79,14 +57,7 @@ export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
     <section className="flex h-full flex-col">
       {/* Header */}
       <div className="mb-3 flex items-center justify-between border-b border-line pb-2">
-        <div className="flex items-baseline gap-2">
-          <p className="label-micro">{t("transcript.title")}</p>
-          {entries.length > 0 && (
-            <span className="font-mono text-[10px] tabular-nums text-faint">
-              {entries.length}
-            </span>
-          )}
-        </div>
+        <p className="label-micro">{t("transcript.title")}</p>
 
         {progress && progress.stage !== "complete" && (
           <div className="flex items-center gap-2">
@@ -103,39 +74,26 @@ export function TranscriptView({ transcript, progress }: TranscriptViewProps) {
         )}
       </div>
 
-      {/* Entries */}
+      {/* Continuous text */}
       <div
         ref={scrollRef}
         onScroll={handleScroll}
         className="max-h-[360px] min-h-[180px] flex-1 overflow-y-auto pr-1"
       >
-        {entries.length === 0 ? (
+        {text.length === 0 ? (
           <div className="border border-dashed border-line px-4 py-8 text-center">
             <MessageSquare size={20} className="mx-auto mb-2 text-faint" />
             <p className="text-xs text-faint">{t("transcript.empty")}</p>
           </div>
         ) : (
-          entries.map((entry) => (
-            <article
-              key={entry.id}
-              className="animate-fade-in border-b border-line py-2.5 last:border-b-0"
-            >
-              <div className="flex items-baseline gap-2 font-mono text-[10px] tabular-nums text-faint">
-                <span className="w-10">{formatTimestamp(entry.timestamp)}</span>
-                <span className="uppercase">{entry.language}</span>
-                <span>·</span>
-                <span>{Math.round(entry.confidence * 100)}%</span>
-              </div>
-              <p className="mt-1 text-[13px] leading-relaxed text-paper">
-                {entry.text}
-              </p>
-            </article>
-          ))
+          <p className="whitespace-pre-wrap text-[13px] leading-relaxed text-paper">
+            {text}
+          </p>
         )}
       </div>
 
       {/* Scroll to bottom */}
-      {!autoScroll && entries.length > 0 && (
+      {!autoScroll && text.length > 0 && (
         <button
           onClick={() => {
             setAutoScroll(true);
