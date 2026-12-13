@@ -261,8 +261,9 @@ OPENCODE_MODEL=deepseek-v4.1-flash
 
 # Whisper lokalnie
 WHISPER_PROVIDER=faster-whisper
-FASTER_WHISPER_MODEL=small
+FASTER_WHISPER_MODEL=large-v3-turbo
 FASTER_WHISPER_DEVICE=cpu
+FASTER_WHISPER_COMPUTE_TYPE=int8
 ```
 
 `OPENCODE_BASE_URL`: subskrypcja **Go** → `/inference/go/openai/v1`; klucz
@@ -284,8 +285,9 @@ Wszystkie zmienne są opcjonalne poza kluczem wymaganym przez wybrany provider.
 | `OPENCODE_BASE_URL` | `https://opencode.ai/inference/go/openai/v1` | Endpoint OpenAI-compatible (Go); dla salda użyj `/inference/openai/v1` |
 | `OPENCODE_MODEL` | `deepseek-v4.1-flash` | Model OpenCode |
 | `WHISPER_PROVIDER` | `faster-whisper` | `faster-whisper` (lokalnie) albo `openai` |
-| `FASTER_WHISPER_MODEL` | `small` | `tiny`, `base`, `small`, `medium`, `large-v2` |
+| `FASTER_WHISPER_MODEL` | `large-v3-turbo` | `tiny`, `base`, `small`, `medium`, `large-v2`, `large-v3`, `large-v3-turbo` |
 | `FASTER_WHISPER_DEVICE` | `cpu` | `cpu` albo `cuda` |
+| `FASTER_WHISPER_COMPUTE_TYPE` | `int8` | `int8` (szybko na CPU) albo `float32`/`float16` |
 | `OPENAI_WHISPER_MODEL` | `whisper-1` | Tylko gdy `WHISPER_PROVIDER=openai` |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./data/aiplanner.db` | Baza danych |
 | `CORS_ORIGINS` | `http://localhost:5173` | Lista originów po przecinku |

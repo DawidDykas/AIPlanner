@@ -64,8 +64,15 @@ class Settings(BaseSettings):
         description="Transcription backend: local faster-whisper or OpenAI API",
     )
     faster_whisper_model: str = Field(
-        default="small",
-        description="faster-whisper model size: tiny, base, small, medium, large-v2",
+        default="large-v3-turbo",
+        description=(
+            "faster-whisper model: tiny, base, small, medium, "
+            "large-v2, large-v3, large-v3-turbo"
+        ),
+    )
+    faster_whisper_compute_type: str = Field(
+        default="int8",
+        description="faster-whisper compute type: int8 (CPU, fast) or float32/float16",
     )
     faster_whisper_device: str = Field(
         default="cpu",

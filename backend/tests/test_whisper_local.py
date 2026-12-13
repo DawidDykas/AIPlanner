@@ -31,7 +31,7 @@ class _FakeModel:
     def transcribe(self, _path: str, language: str, beam_size: int, vad_filter: bool):
         self.seen_language = language
         assert language == self.expected_language
-        assert beam_size == 5
+        assert beam_size == 1
         assert vad_filter is True
         return iter([_Segment()]), _Info()
 

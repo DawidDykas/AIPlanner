@@ -34,7 +34,7 @@ function classifyAudioError(err: unknown): AudioErrorCode {
 }
 
 export interface UseAudioOptions {
-  /** Audio chunk duration in milliseconds (default: 5000) */
+  /** Audio chunk duration in milliseconds (default: 10000) */
   chunkDuration?: number;
   /** MIME type for recording (default: audio/webm;codecs=opus) */
   mimeType?: string;
@@ -66,7 +66,7 @@ export interface UseAudioReturn {
 const DEFAULT_MIME_TYPE = "audio/webm;codecs=opus";
 
 export function useAudio(options: UseAudioOptions): UseAudioReturn {
-  const { chunkDuration = 5000, mimeType = DEFAULT_MIME_TYPE, onChunk, onError } = options;
+  const { chunkDuration = 10000, mimeType = DEFAULT_MIME_TYPE, onChunk, onError } = options;
 
   const [state, setState] = useState<RecordingState>("idle");
   const [audioLevel, setAudioLevel] = useState(0);

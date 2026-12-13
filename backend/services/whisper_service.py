@@ -166,6 +166,7 @@ class WhisperService:
             self._local_model = WhisperModel(
                 self._settings.faster_whisper_model,
                 device=self._settings.faster_whisper_device,
+                compute_type=self._settings.faster_whisper_compute_type,
             )
         return self._local_model
 
@@ -188,7 +189,9 @@ class WhisperService:
                 segments_iter, info = model.transcribe(
                     tmp_path,
                     language=language,
-                    beam_size=5,
+                    # Greedy decoding keeps turbo near real-time on CPU; quality
+                    # on Polish is the same as beam=5 in our measurements.
+                    beam_size=1,
                     vad_filter=True,
                 )
 

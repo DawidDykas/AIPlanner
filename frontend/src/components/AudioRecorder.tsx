@@ -75,7 +75,7 @@ export function AudioRecorder({
     error,
     errorCode,
   } = useAudio({
-      chunkDuration: 5000,
+      chunkDuration: 10000,
       onChunk: audioChunkHandler,
     });
 
