@@ -276,6 +276,12 @@ styled PDF (A4, Unicode — Polish diacritics) and as a `.txt` file.
 The PDF requires a Unicode font — the Docker image installs `fonts-liberation`
 (Liberation Sans / DejaVu Sans are also detected locally).
 
+### Example report
+
+<img src="docs/report-en.png" alt="Generated A4 PDF report" width="640">
+
+*The styled A4 PDF written by the backend for the session above; the same content is downloadable as `.txt`.*
+
 ## LLM configuration
 
 In `.env` or through `/api/config/llm` (switch provider/model at runtime).

@@ -257,6 +257,12 @@ backendu jako stylizowany PDF (A4, Unicode — polskie znaki) i jako plik `.txt`
 PDF wymaga fontu Unicode — obraz Dockera instaluje `fonts-liberation`
 (Liberation Sans / DejaVu Sans są też wykrywane lokalnie).
 
+### Przykładowy raport
+
+<img src="docs/report-pl.png" alt="Wygenerowany raport PDF A4" width="640">
+
+*Stylizowany PDF A4 generowany przez backend dla sesji powyżej; ta sama treść jest do pobrania jako `.txt`.*
+
 ## Konfiguracja LLM
 
 W `.env` lub przez API `/api/config/llm` (zmiana providera/modelu w runtime).
