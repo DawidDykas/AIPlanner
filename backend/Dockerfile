@@ -17,9 +17,10 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# libgomp1 is required by ctranslate2 (faster-whisper) at runtime.
+# libgomp1 is required by ctranslate2 (faster-whisper) at runtime;
+# fonts-liberation provides the Unicode TTF used by the summary PDF.
 RUN apt-get update && \
-    apt-get install -y --no-install-recommends libgomp1 && \
+    apt-get install -y --no-install-recommends libgomp1 fonts-liberation && \
     rm -rf /var/lib/apt/lists/*
 
 # Copy installed packages

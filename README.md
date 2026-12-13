@@ -43,6 +43,7 @@ i w czasie rzeczywistym aktualizuje status zadań na froncie.
 | Transkrypcja  | faster-whisper (lokalnie, CPU/GPU)   |
 | Baza danych   | SQLite (aiosqlite)                   |
 | Real-time     | WebSocket (fastapi)                  |
+| Raporty       | ReportLab (PDF) + plik tekstowy      |
 | Deployment    | Docker + docker-compose              |
 
 ## Flow działania
@@ -152,6 +153,7 @@ git config core.hooksPath githooks
 | POST   | `/api/profiles/{id}/tasks` | Dodaj task do profilu                                     |
 | DELETE | `/api/profiles/{id}/tasks/{task_id}` | Usuń task z profilu                            |
 | POST   | `/api/profiles/{id}/reset` | Reset postępu tasków w profilu (pending, bez summary/LLM)  |
+| POST   | `/api/reports/summary` | Podsumowanie sesji z LLM → JSON z PDF (base64) i TXT       |
 | GET    | `/api/config/llm`    | `{ "provider": "openai" / "opencode", "model": "..." }`            |
 | PATCH  | `/api/config/llm`    | `{ "provider"?: ..., "model"?: ... }` (waliduje klucz providera)  |
 
@@ -222,6 +224,23 @@ listy tasków; dodawane i usuwane taski trafiają do aktywnego profilu. `Reset`
 przywraca wszystkim taskom profilu stan początkowy (`pending`, bez summary,
 LLM response, confidence i `completed_at`) — tytuły i kolejność zostają.
 Usunięcie profilu usuwa też jego taski (z potwierdzeniem).
+
+### Podsumowania sesji
+
+Panel **Podsumowanie** (pod transkrypcją) zbiera całą transkrypcję sesji i na
+żądanie prosi LLM o raport: tytuł, omówienie, najważniejsze punkty, ukończone
+zadania, pozostałe zadania i zamknięcie. Raport jest renderowany po stronie
+backendu jako stylizowany PDF (A4, Unicode — polskie znaki) i jako plik `.txt`.
+
+- `POST /api/reports/summary` przyjmuje `language`, `transcript` i opcjonalne
+  `profile_id`; zwraca treść oraz `pdf_base64` i `txt`.
+- Do generowania wystarczy transkrypcja **albo** zadania w profilu (bez nagrania
+  raport opisuje stan listy zadań).
+- Panel można powiększać: trzy wysokości (`C`/`N`/`T`) oraz tryb pełnoekranowy.
+- Pobieranie: osobne pliki `aiplanner-summary-<data>.pdf` i `.txt`.
+
+PDF wymaga fontu Unicode — obraz Dockera instaluje `fonts-liberation`
+(Liberation Sans / DejaVu Sans są też wykrywane lokalnie).
 
 ## Konfiguracja LLM
 

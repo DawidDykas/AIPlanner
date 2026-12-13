@@ -121,6 +121,42 @@ Return a JSON object with this EXACT structure:
 Analyze each task and return your response as valid JSON only.\
 """
 
+SUMMARY_SYSTEM_PROMPT = """\
+You are a meticulous meeting summarizer. You turn a raw session transcript and \
+a list of tracked tasks into a clear, well-structured written report.
+
+Rules:
+- Base every statement on the transcript and the task list; do not invent facts.
+- If the transcript is empty, summarize the progress implied by the task list.
+- Use short paragraphs, concrete wording and no filler.
+- Title should read like a report title, not a chat message.
+"""
+
+SUMMARY_USER_PROMPT = """\
+## Transcript
+
+{transcription}
+
+## Tracked tasks
+
+{task_list}
+
+## Required Output Format
+
+Return a JSON object with this EXACT structure:
+```json
+{{
+  "title": "short report title",
+  "overview": "2-4 sentence overview of the session",
+  "key_points": ["most important point", "..."],
+  "completed": [{{"task": "task title", "outcome": "what was concluded"}}],
+  "open_items": ["what still needs to be done", "..."],
+  "closing": "one or two sentence closing statement"
+}}
+```
+
+Return valid JSON only."""
+
 LANGUAGE_NAMES = {"pl": "Polish", "en": "English"}
 
 
@@ -355,6 +391,81 @@ class LangChainService:
         except Exception as e:
             logger.error("LLM analysis failed: %s", e)
             raise RuntimeError(f"LLM analysis failed: {e}") from e
+
+    async def generate_summary(
+        self,
+        transcription: str,
+        tasks: list[dict[str, Any]],
+        *,
+        language: str = "pl",
+    ) -> dict[str, Any]:
+        """Turn a transcript and task list into a structured report summary.
+
+        Args:
+            transcription: Raw session transcript (may be empty).
+            tasks: Dicts with ``title``, ``status`` and optional
+                ``summary``/``description``.
+            language: Output language (pl/en).
+
+        Returns:
+            Parsed JSON object with title, overview, key_points, completed,
+            open_items and closing.
+
+        Raises:
+            ValueError: If there is nothing to summarise.
+            RuntimeError: If the LLM call or JSON parsing fails.
+        """
+        if not transcription.strip() and not tasks:
+            raise ValueError("Nothing to summarise")
+
+        task_list_str = (
+            "\n".join(
+                f"- {task.get('title', '')} [{task.get('status', 'pending')}]"
+                + (
+                    f"\n  summary: {task['summary']}"
+                    if task.get("summary")
+                    else ""
+                )
+                + (
+                    f"\n  description: {task['description']}"
+                    if task.get("description")
+                    else ""
+                )
+                for task in tasks
+            )
+            or "(no tracked tasks)"
+        )
+
+        system_prompt = f"{SUMMARY_SYSTEM_PROMPT}\n{language_instruction(language)}"
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", system_prompt),
+            ("human", SUMMARY_USER_PROMPT),
+        ])
+
+        llm = self._get_llm()
+        chain = prompt | llm
+
+        logger.info(
+            "Generating session summary",
+            extra={
+                "transcript_length": len(transcription),
+                "task_count": len(tasks),
+                "language": language,
+            },
+        )
+
+        try:
+            response = await chain.ainvoke({
+                "transcription": transcription.strip() or "(empty transcript)",
+                "task_list": task_list_str,
+            })
+            raw_output = (
+                response.content if hasattr(response, "content") else str(response)
+            )
+            return self._parse_llm_response(raw_output)
+        except Exception as e:
+            logger.error("LLM summary failed: %s", e)
+            raise RuntimeError(f"LLM summary failed: {e}") from e
 
     def _parse_llm_response(self, raw_output: str) -> dict[str, Any]:
         """Parse JSON from LLM response, handling markdown code blocks.

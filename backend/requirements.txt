@@ -22,5 +22,8 @@ openai==1.58.1
 # ===== Audio Processing (local Whisper) =====
 faster-whisper==1.1.0
 
+# ===== Reports (summary PDF) =====
+reportlab==4.2.5
+
 # ===== Utilities =====
 python-dotenv==1.0.1

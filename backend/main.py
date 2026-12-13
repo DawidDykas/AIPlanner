@@ -148,12 +148,14 @@ def create_app() -> FastAPI:
     # Register routers
     from routers.config import router as config_router
     from routers.profiles import router as profiles_router
+    from routers.reports import router as reports_router
     from routers.tasks import router as tasks_router
     from routers.websocket import router as ws_router
 
     app.include_router(tasks_router)
     app.include_router(profiles_router)
     app.include_router(config_router)
+    app.include_router(reports_router)
     app.include_router(ws_router)
 
     @app.get("/", tags=["health"])
