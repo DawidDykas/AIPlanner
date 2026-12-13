@@ -145,8 +145,13 @@ git config core.hooksPath githooks
 | DELETE | `/api/tasks/{id}`    | Usuń task (204)                                                   |
 | POST   | `/api/tasks/reorder` | Ustaw kolejność wg przekazanych `order`                           |
 | GET    | `/api/profiles`      | Lista zapisanych profili                                         |
-| POST   | `/api/profiles`      | Zapisz bieżącą listę jako profil                                 |
+| POST   | `/api/profiles`      | Zapisz bieżącą listę (`items` pominięte) lub utwórz pusty profil (`items: []`) |
+| GET    | `/api/profiles/{id}` | Profil z edytowalnymi elementami                                 |
+| PATCH  | `/api/profiles/{id}` | Zmień nazwę profilu                                              |
 | DELETE | `/api/profiles/{id}` | Usuń profil                                                      |
+| POST   | `/api/profiles/{id}/items` | Dodaj element do profilu                                  |
+| PATCH  | `/api/profiles/{id}/items/{index}` | Edytuj element profilu                            |
+| DELETE | `/api/profiles/{id}/items/{index}` | Usuń element profilu                              |
 | POST   | `/api/profiles/{id}/reset` | Przywróć taski z profilu (pending, zachowana kolejność)    |
 | GET    | `/api/config/llm`    | `{ "provider": "openai" / "opencode", "model": "..." }`            |
 | PATCH  | `/api/config/llm`    | `{ "provider"?: ..., "model"?: ... }` (waliduje klucz providera)  |
@@ -211,10 +216,13 @@ Kody błędów: `INVALID_JSON`, `UNKNOWN_MESSAGE_TYPE`, `MISSING_TASK_LIST_ID`,
 
 ### Profile tasków
 
-Profil to zapisany snapshot listy: tytuły, opisy i kolejność. `POST
-/api/profiles/{id}/reset` zastępuje obecne taski kopią z profilu — wszystkie
-wracają jako `pending`, bez summary/LLM. W UI: przycisk **Profile** w nagłówku
-listy tasków (zapis bieżącej listy, przywrócenie, usunięcie).
+Profil to zapisana lista: tytuły, opisy i kolejność. Można go edytować:
+dodać element, zmienić tytuł/opis, usunąć element albo zmienić nazwę.
+`POST /api/profiles` bez `items` robi snapshot obecnych tasków; `items: []`
+tworzy pusty profil do ręcznego wypełnienia. `POST /api/profiles/{id}/reset`
+zastępuje obecne taski kopią z profilu — wszystkie wracają jako `pending`, bez
+summary/LLM. W UI: przycisk **Profile** w nagłówku listy tasków (zapis, pusty
+profil, edycja elementów, przywrócenie, usunięcie).
 
 ## Konfiguracja LLM
 
