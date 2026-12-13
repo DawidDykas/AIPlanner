@@ -10,6 +10,8 @@ import type {
   TaskCreateResponse,
   TaskListResponse,
   TaskProfile,
+  ProfileDetail,
+  ProfileItem,
   ProfileListResponse,
   TaskReorderRequest,
   TaskUpdate,
@@ -147,10 +149,63 @@ export async function fetchProfiles(): Promise<ProfileListResponse> {
 }
 
 /** Snapshot the current task list under a name. */
-export async function createProfile(name: string): Promise<TaskProfile> {
+export async function createProfile(
+  name: string,
+  items?: ProfileItem[]
+): Promise<TaskProfile> {
+  const body = items === undefined ? { name } : { name, items };
   return apiFetch<TaskProfile>("/profiles", {
     method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+/** Load a profile with its editable items. */
+export async function fetchProfile(id: string): Promise<ProfileDetail> {
+  return apiFetch<ProfileDetail>(`/profiles/${id}`);
+}
+
+/** Rename a profile. */
+export async function updateProfile(
+  id: string,
+  name: string
+): Promise<ProfileDetail> {
+  return apiFetch<ProfileDetail>(`/profiles/${id}`, {
+    method: "PATCH",
     body: JSON.stringify({ name }),
+  });
+}
+
+/** Append an item to a profile. */
+export async function addProfileItem(
+  id: string,
+  item: ProfileItem
+): Promise<ProfileDetail> {
+  return apiFetch<ProfileDetail>(`/profiles/${id}/items`, {
+    method: "POST",
+    body: JSON.stringify(item),
+  });
+}
+
+/** Edit a profile item by position. */
+export async function updateProfileItem(
+  id: string,
+  index: number,
+  item: Partial<ProfileItem>
+): Promise<ProfileDetail> {
+  return apiFetch<ProfileDetail>(`/profiles/${id}/items/${index}`, {
+    method: "PATCH",
+    body: JSON.stringify(item),
+  });
+}
+
+/** Remove a profile item by position. */
+export async function deleteProfileItem(
+  id: string,
+  index: number
+): Promise<ProfileDetail> {
+  return apiFetch<ProfileDetail>(`/profiles/${id}/items/${index}`, {
+    method: "DELETE",
   });
 }
 

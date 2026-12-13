@@ -6,8 +6,9 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { RotateCcw, Save, Trash2 } from "lucide-react";
+import { Pencil, RotateCcw, Save, Trash2 } from "lucide-react";
 import { useLanguage } from "@/lib/language";
+import { ProfileEditor } from "./ProfileEditor";
 import {
   createProfile,
   deleteProfile,
@@ -29,6 +30,7 @@ export function ProfilesPanel({ onReset }: ProfilesPanelProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -47,14 +49,15 @@ export function ProfilesPanel({ onReset }: ProfilesPanelProps) {
     void load();
   }, [load]);
 
-  const handleSave = async () => {
+  const handleSave = async (blank = false) => {
     if (!name.trim()) return;
     try {
       setIsSaving(true);
       setError(null);
-      await createProfile(name.trim());
+      const created = await createProfile(name.trim(), blank ? [] : undefined);
       setName("");
       await load();
+      if (blank) setEditingId(created.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("profiles.createError"));
     } finally {
@@ -82,6 +85,7 @@ export function ProfilesPanel({ onReset }: ProfilesPanelProps) {
       setError(null);
       await deleteProfile(profile.id);
       setProfiles((prev) => prev.filter((item) => item.id !== profile.id));
+      if (editingId === profile.id) setEditingId(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("profiles.deleteError"));
     } finally {
@@ -91,7 +95,7 @@ export function ProfilesPanel({ onReset }: ProfilesPanelProps) {
 
   return (
     <div className="mb-4 animate-fade-in rounded-lg border border-line bg-ink-900 p-3">
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <input
           type="text"
           value={name}
@@ -104,12 +108,19 @@ export function ProfilesPanel({ onReset }: ProfilesPanelProps) {
           }}
         />
         <button
-          onClick={handleSave}
+          onClick={() => void handleSave()}
           disabled={!name.trim() || isSaving}
           className="flex shrink-0 items-center gap-1.5 rounded-md bg-primary-500 px-2.5 py-1.5 font-mono text-[10px] uppercase tracking-wider text-white transition-colors hover:bg-primary-600 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Save size={11} />
           {t("profiles.save")}
+        </button>
+        <button
+          onClick={() => void handleSave(true)}
+          disabled={!name.trim() || isSaving}
+          className="shrink-0 rounded-md border border-line px-2 py-1.5 font-mono text-[10px] uppercase tracking-wider text-muted transition-colors hover:text-paper disabled:opacity-50"
+        >
+          {t("profiles.blank")}
         </button>
       </div>
 
@@ -141,6 +152,14 @@ export function ProfilesPanel({ onReset }: ProfilesPanelProps) {
                 </p>
               </div>
               <button
+                onClick={() => setEditingId(profile.id)}
+                aria-label={`${t("profiles.edit")}: ${profile.name}`}
+                className="flex shrink-0 items-center gap-1 rounded border border-line px-1.5 py-1 font-mono text-[9px] uppercase tracking-wider text-muted transition-colors hover:text-paper"
+              >
+                <Pencil size={10} />
+                {t("profiles.edit")}
+              </button>
+              <button
                 onClick={() => void handleReset(profile)}
                 disabled={busyId === profile.id}
                 className="flex shrink-0 items-center gap-1 rounded border border-primary-500/40 px-1.5 py-1 font-mono text-[9px] uppercase tracking-wider text-primary-300 transition-colors hover:bg-primary-500/10 disabled:opacity-50"
@@ -160,6 +179,15 @@ export function ProfilesPanel({ onReset }: ProfilesPanelProps) {
           ))
         )}
       </div>
+
+      {editingId && (
+        <ProfileEditor
+          profileId={editingId}
+          onClose={() => setEditingId(null)}
+          onChanged={load}
+          onApply={onReset}
+        />
+      )}
     </div>
   );
 }

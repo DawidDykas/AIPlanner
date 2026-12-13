@@ -68,6 +68,18 @@ export interface ProfileListResponse {
   profiles: TaskProfile[];
 }
 
+export interface ProfileItem {
+  title: string;
+  description: string;
+}
+
+export interface ProfileDetail {
+  id: string;
+  name: string;
+  items: ProfileItem[];
+  created_at: string;
+}
+
 // ===== LLM Config Types =====
 
 export type LLMProvider = "openai" | "opencode";
