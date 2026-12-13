@@ -1,5 +1,15 @@
 # AI Planner - LangChain Audio Task Tracker
 
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white" alt="Python 3.11">
+  <img src="https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white" alt="FastAPI">
+  <img src="https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black" alt="React 18">
+  <img src="https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white" alt="Vite">
+  <img src="https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white" alt="Docker">
+  <img src="https://img.shields.io/badge/Whisper-large--v3--turbo-412991?logo=openai&logoColor=white" alt="faster-whisper">
+</p>
+
 A LangChain-based AI planner that listens to a conversation or presentation through
 the microphone, transcribes the audio with Whisper, analyzes the transcript against a
 task list with an LLM, and updates task status on the frontend in real time.
@@ -39,72 +49,15 @@ Polish version: [README.pl.md](README.pl.md)
 
 ## Stack
 
-| Layer         | Technology                           |
-|---------------|--------------------------------------|
-| Frontend      | React 18 + Vite + TailwindCSS + TS   |
-| Backend       | FastAPI + Python 3.11+               |
-| ORM           | SQLAlchemy 2.0 (async)               |
-| LLM framework | LangChain 0.3+                       |
-| LLM           | OpenAI API / OpenCode inference      |
-| Transcription | faster-whisper (local, CPU/GPU)      |
-| Database      | SQLite (aiosqlite)                   |
-| Real-time     | WebSocket (fastapi)                  |
-| Reports       | ReportLab (PDF) + plain-text file    |
-| Deployment    | Docker + docker-compose              |
+<p align="center">
+  <img src="https://skillicons.dev/icons?i=py,fastapi,react,ts,vite,tailwind,sqlite,docker,git,github" alt="Python, FastAPI, React, TypeScript, Vite, Tailwind, SQLite, Docker, Git, GitHub" />
+</p>
 
-## Dependency versions
-
-Backend versions are pinned in `backend/requirements.txt`; the frontend declares
-ranges in `package.json` and locks exact versions in `package-lock.json` (installed
-versions below).
-
-**Backend (Python 3.11):**
-
-| Package | Version |
-|---------|---------|
-| fastapi | 0.115.6 |
-| uvicorn[standard] | 0.34.0 |
-| pydantic | 2.10.4 |
-| pydantic-settings | 2.7.1 |
-| SQLAlchemy[asyncio] | 2.0.36 |
-| aiosqlite | 0.20.0 |
-| langchain | 0.3.13 |
-| langchain-core | 0.3.28 |
-| langchain-openai | 0.2.14 |
-| openai | 1.58.1 |
-| faster-whisper | 1.1.0 |
-| reportlab | 4.2.5 |
-| python-dotenv | 1.0.1 |
-
-**Frontend (Node 20) — runtime:**
-
-| Package | Version |
-|---------|---------|
-| react | 18.3.1 |
-| react-dom | 18.3.1 |
-| clsx | 2.1.1 |
-| lucide-react | 0.468.0 |
-| @fontsource-variable/space-grotesk | 5.3.1 |
-
-**Frontend (Node 20) — tooling:**
-
-| Package | Version |
-|---------|---------|
-| vite | 6.4.6 |
-| @vitejs/plugin-react | 4.7.0 |
-| typescript | 5.6.3 |
-| tailwindcss | 3.4.19 |
-| postcss | 8.5.35 |
-| autoprefixer | 10.7.1 |
-| vitest | 3.2.7 |
-| eslint | 10.17.0 |
-| typescript-eslint | 8.75.0 |
-| eslint-plugin-react-hooks | 7.1.1 |
-| eslint-plugin-react-refresh | 0.5.8 |
-| @eslint/js | 10.0.1 |
-| globals | 17.15.0 |
-| @types/react | 18.3.32 |
-| @types/react-dom | 18.3.7 |
+- **Backend** — FastAPI, Pydantic v2, SQLAlchemy 2 (async), aiosqlite
+- **AI** — LangChain, OpenAI / OpenCode inference, faster-whisper (local, CPU/GPU)
+- **Frontend** — React 18, TypeScript, Vite, TailwindCSS
+- **Reports** — ReportLab (A4 PDF) + TXT
+- **Deploy** — Docker Compose
 
 ## How it works
 
