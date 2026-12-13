@@ -111,9 +111,10 @@ pip install -r requirements-dev.txt
 ruff check .
 pytest
 
-# Frontend: type-check/build + testy jednostkowe
+# Frontend: lint + type-check/build + testy jednostkowe
 cd frontend
 npm ci
+npm run lint
 npm run build
 npm test
 ```
