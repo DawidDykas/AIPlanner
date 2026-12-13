@@ -49,8 +49,8 @@ export interface UseAudioReturn {
   state: RecordingState;
   /** Start recording; resolves false when the microphone is unavailable */
   start: () => Promise<boolean>;
-  /** Stop recording */
-  stop: () => void;
+  /** Stop recording; the optional callback fires once the final chunk is sent. */
+  stop: (onStopped?: () => void) => void;
   /** Pause/resume recording */
   togglePause: () => void;
   /** Current audio level (0.0 - 1.0) for visualization */
@@ -222,14 +222,24 @@ export function useAudio(options: UseAudioOptions): UseAudioReturn {
     }
   }, [chunkDuration, cleanup, mimeType, monitorAudioLevel, sendChunk]);
 
-  const stop = useCallback(() => {
-    chunkRecorderRef.current?.stop();
-    chunkRecorderRef.current = null;
-    cleanup();
-    setState("idle");
-    setAudioLevel(0);
-    setDuration(0);
-  }, [cleanup]);
+  const stop = useCallback(
+    (onStopped?: () => void) => {
+      const chunkRecorder = chunkRecorderRef.current;
+      chunkRecorderRef.current = null;
+      if (chunkRecorder) {
+        // The callback fires after the final segment's blob is handed to
+        // onChunk, so the session is not closed before its last chunk goes out.
+        chunkRecorder.stop(onStopped);
+      } else {
+        onStopped?.();
+      }
+      cleanup();
+      setState("idle");
+      setAudioLevel(0);
+      setDuration(0);
+    },
+    [cleanup]
+  );
 
   const togglePause = useCallback(() => {
     const chunkRecorder = chunkRecorderRef.current;

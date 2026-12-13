@@ -82,16 +82,32 @@ describe("ChunkRecorder", () => {
     expect(harness.created[1]?.state).toBe("recording");
   });
 
-  it("flushes the final partial segment on stop and does not restart", () => {
+  it("flushes the final partial segment before the stop callback runs", () => {
     const harness = createHarness();
     harness.recorder.start();
     harness.advance(2000);
 
-    harness.recorder.stop();
+    let chunksAtCallback = -1;
+    harness.recorder.stop(() => {
+      chunksAtCallback = harness.chunks.length;
+    });
 
     expect(harness.chunks).toEqual([{ size: 3, timestamp: 2 }]);
     expect(harness.created).toHaveLength(1);
     expect(harness.pendingTimers()).toBe(0);
+    expect(chunksAtCallback).toBe(1);
+  });
+
+  it("runs the stop callback immediately when nothing is recording", () => {
+    const harness = createHarness();
+    let stopped = false;
+
+    harness.recorder.stop(() => {
+      stopped = true;
+    });
+
+    expect(stopped).toBe(true);
+    expect(harness.chunks).toHaveLength(0);
   });
 
   it("emits exactly one chunk per segment timer", () => {

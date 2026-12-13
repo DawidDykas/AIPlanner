@@ -43,6 +43,7 @@ export class ChunkRecorder {
   private active = false;
   private paused = false;
   private startedAt = 0;
+  private stopCallback: (() => void) | null = null;
 
   constructor(options: ChunkRecorderOptions) {
     this.options = options;
@@ -58,15 +59,29 @@ export class ChunkRecorder {
     this.beginSegment();
   }
 
-  stop(): void {
+  /**
+   * Stop recording. The optional callback runs after the final segment has
+   * been emitted, so callers can finish the session once its last chunk is
+   * already on the wire.
+   */
+  stop(onStopped?: () => void): void {
     this.active = false;
     this.paused = false;
     this.clearSegmentTimer();
+    this.stopCallback = onStopped ?? null;
     const recorder = this.recorder;
     this.recorder = null;
     if (recorder && recorder.state !== "inactive") {
       recorder.stop();
+    } else {
+      this.finishStop();
     }
+  }
+
+  private finishStop(): void {
+    const callback = this.stopCallback;
+    this.stopCallback = null;
+    callback?.();
   }
 
   pause(): void {
@@ -110,6 +125,8 @@ export class ChunkRecorder {
       }
       if (this.active && !this.paused) {
         this.beginSegment();
+      } else {
+        this.finishStop();
       }
     };
 

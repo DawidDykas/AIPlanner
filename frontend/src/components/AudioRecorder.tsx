@@ -86,8 +86,8 @@ export function AudioRecorder({
   }, [taskListId, onStartListening, start]);
 
   const handleStopRecording = useCallback(() => {
-    stop();
-    onStopListening();
+    // Close the session only after the recorder has flushed its last chunk.
+    stop(onStopListening);
   }, [stop, onStopListening]);
 
   const isActive = recordingState === "recording" || recordingState === "paused";
