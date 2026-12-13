@@ -12,6 +12,27 @@ import { ChunkRecorder } from "@/lib/chunkRecorder";
 
 export type RecordingState = "idle" | "recording" | "paused" | "error";
 
+export type AudioErrorCode =
+  | "insecure-context"
+  | "unsupported"
+  | "permission-denied"
+  | "no-device"
+  | "unknown";
+
+function classifyAudioError(err: unknown): AudioErrorCode {
+  if (typeof window !== "undefined" && !window.isSecureContext) {
+    return "insecure-context";
+  }
+  const name = err instanceof Error ? err.name : "";
+  if (name === "NotAllowedError" || name === "SecurityError") {
+    return "permission-denied";
+  }
+  if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+    return "no-device";
+  }
+  return "unknown";
+}
+
 export interface UseAudioOptions {
   /** Audio chunk duration in milliseconds (default: 5000) */
   chunkDuration?: number;
@@ -26,8 +47,8 @@ export interface UseAudioOptions {
 export interface UseAudioReturn {
   /** Current recording state */
   state: RecordingState;
-  /** Start recording */
-  start: () => Promise<void>;
+  /** Start recording; resolves false when the microphone is unavailable */
+  start: () => Promise<boolean>;
   /** Stop recording */
   stop: () => void;
   /** Pause/resume recording */
@@ -38,6 +59,8 @@ export interface UseAudioReturn {
   duration: number;
   /** Error message if state is 'error' */
   error: string | null;
+  /** Machine-readable reason for the error */
+  errorCode: AudioErrorCode | null;
 }
 
 const DEFAULT_MIME_TYPE = "audio/webm;codecs=opus";
@@ -49,6 +72,7 @@ export function useAudio(options: UseAudioOptions): UseAudioReturn {
   const [audioLevel, setAudioLevel] = useState(0);
   const [duration, setDuration] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<AudioErrorCode | null>(null);
 
   const streamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -127,7 +151,20 @@ export function useAudio(options: UseAudioOptions): UseAudioReturn {
   const start = useCallback(async () => {
     try {
       setError(null);
+      setErrorCode(null);
       cleanup();
+
+      if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        const code: AudioErrorCode =
+          typeof window !== "undefined" && !window.isSecureContext
+            ? "insecure-context"
+            : "unsupported";
+        setErrorCode(code);
+        setError("Microphone API is unavailable");
+        setState("error");
+        onErrorRef.current?.(new Error("Microphone API is unavailable"));
+        return false;
+      }
 
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
@@ -140,7 +177,7 @@ export function useAudio(options: UseAudioOptions): UseAudioReturn {
 
       if (!mountedRef.current) {
         stream.getTracks().forEach((track) => track.stop());
-        return;
+        return false;
       }
       streamRef.current = stream;
 
@@ -172,13 +209,16 @@ export function useAudio(options: UseAudioOptions): UseAudioReturn {
           setDuration(Math.floor((Date.now() - startTimeRef.current) / 1000));
         }
       }, 1000);
+      return true;
     } catch (err) {
       const recordingError =
         err instanceof Error ? err : new Error("Failed to start recording");
+      setErrorCode(classifyAudioError(err));
       setError(recordingError.message);
       setState("error");
       cleanup();
       onErrorRef.current?.(recordingError);
+      return false;
     }
   }, [chunkDuration, cleanup, mimeType, monitorAudioLevel, sendChunk]);
 
@@ -226,5 +266,6 @@ export function useAudio(options: UseAudioOptions): UseAudioReturn {
     audioLevel,
     duration,
     error,
+    errorCode,
   };
 }

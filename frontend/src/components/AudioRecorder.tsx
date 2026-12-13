@@ -7,9 +7,18 @@
 import { useCallback } from "react";
 import { Mic, Pause, Play, Square } from "lucide-react";
 import { clsx } from "clsx";
-import { useAudio } from "@/hooks/useAudio";
+import { useAudio, type AudioErrorCode } from "@/hooks/useAudio";
 import { useLanguage } from "@/lib/language";
+import type { TranslationKey } from "@/lib/i18n";
 import type { WSClientMessage } from "@/types";
+
+const AUDIO_ERROR_KEYS: Record<AudioErrorCode, TranslationKey> = {
+  "insecure-context": "audio.errorInsecure",
+  unsupported: "audio.errorUnsupported",
+  "permission-denied": "audio.errorPermission",
+  "no-device": "audio.errorNoDevice",
+  unknown: "audio.errorUnknown",
+};
 
 interface AudioRecorderProps {
   /** Whether WebSocket is connected */
@@ -56,16 +65,24 @@ export function AudioRecorder({
     [send, taskListId]
   );
 
-  const { state: recordingState, start, stop, togglePause, audioLevel, duration, error } =
-    useAudio({
+  const {
+    state: recordingState,
+    start,
+    stop,
+    togglePause,
+    audioLevel,
+    duration,
+    error,
+    errorCode,
+  } = useAudio({
       chunkDuration: 5000,
       onChunk: audioChunkHandler,
     });
 
   const handleStartRecording = useCallback(async () => {
     if (!taskListId) return;
-    onStartListening();
-    await start();
+    const started = await start();
+    if (started) onStartListening();
   }, [taskListId, onStartListening, start]);
 
   const handleStopRecording = useCallback(() => {
@@ -107,9 +124,9 @@ export function AudioRecorder({
       </div>
 
       {/* Error */}
-      {error && (
+      {(error || errorCode) && (
         <div className="mb-3 border-l-2 border-coral bg-coral/5 px-2 py-1.5 text-xs text-coral">
-          {error}
+          {errorCode ? t(AUDIO_ERROR_KEYS[errorCode]) : error}
         </div>
       )}
 

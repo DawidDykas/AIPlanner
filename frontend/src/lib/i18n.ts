@@ -48,6 +48,11 @@ const pl = {
   "audio.noList": "Wybierz liste taskow",
   "audio.ready": "Gotowy do nagrywania",
   "audio.error": "Blad nagrywania",
+  "audio.errorInsecure": "Mikrofon wymaga HTTPS lub localhost. Otwórz aplikację przez https:// albo http://localhost.",
+  "audio.errorUnsupported": "Ta przeglądarka nie udostępnia mikrofonu.",
+  "audio.errorPermission": "Dostęp do mikrofonu został zablokowany. Zezwól w ustawieniach witryny.",
+  "audio.errorNoDevice": "Nie znaleziono mikrofonu.",
+  "audio.errorUnknown": "Nie udało się uruchomić mikrofonu.",
 
   "transcript.title": "Transkrypcja",
   "transcript.empty": "Transkrypcja pojawi sie tutaj po uruchomieniu nagrywania.",
@@ -142,6 +147,11 @@ const en: Record<TranslationKey, string> = {
   "audio.noList": "Select a task list",
   "audio.ready": "Ready to record",
   "audio.error": "Recording error",
+  "audio.errorInsecure": "Microphone requires HTTPS or localhost. Open the app via https:// or http://localhost.",
+  "audio.errorUnsupported": "This browser does not expose a microphone API.",
+  "audio.errorPermission": "Microphone access was blocked. Allow it in the site settings.",
+  "audio.errorNoDevice": "No microphone was found.",
+  "audio.errorUnknown": "Failed to start the microphone.",
 
   "transcript.title": "Transcript",
   "transcript.empty": "The transcript will appear here after you start recording.",
