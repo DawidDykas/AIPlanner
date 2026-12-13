@@ -4,6 +4,8 @@ System planera AI oparty na LangChain, który nasłuchuje rozmowy/prezentacji pr
 transkribuje audio za pomocą Whisper, analizuje transkrypcję względem listy tasków za pomocą LLM
 i w czasie rzeczywistym aktualizuje status zadań na froncie.
 
+Wersja angielska: [README.en.md](README.en.md)
+
 ## Architektura
 
 ```
@@ -50,7 +52,7 @@ i w czasie rzeczywistym aktualizuje status zadań na froncie.
 
 1. User tworzy listę tasków (np. "Omów architekturę", "Pokaż demo")
 2. User klika "Nasłuchuj" → front uruchamia MediaRecorder API
-3. Audio streamuje do backendu przez WebSocket (chunki co ~5s)
+3. Audio streamuje do backendu przez WebSocket (chunki co ~10 s)
 4. Whisper transkribuje chunk audio **lokalnie** (faster-whisper)
 5. LangChain analizuje transkrypcję vs aktywne taski:
    - Wykrywa które taski zostały poruszony/zakończone
@@ -234,6 +236,8 @@ backendu jako stylizowany PDF (A4, Unicode — polskie znaki) i jako plik `.txt`
 
 - `POST /api/reports/summary` przyjmuje `language`, `transcript` i opcjonalne
   `profile_id`; zwraca treść oraz `pdf_base64` i `txt`.
+- Przycisk **PDF** w nagłówku transkrypcji generuje podsumowanie i od razu
+  pobiera plik; panel poniżej pokazuje ten sam raport.
 - Do generowania wystarczy transkrypcja **albo** zadania w profilu (bez nagrania
   raport opisuje stan listy zadań).
 - Panel można powiększać: trzy wysokości (`C`/`N`/`T`) oraz tryb pełnoekranowy.
